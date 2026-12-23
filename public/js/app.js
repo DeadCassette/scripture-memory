@@ -53,8 +53,9 @@ async function patch(c,f,msg,noUndo){
 }
 async function remove(c){
   if(!db)return;const tx=T[c.id];delete D[c.coll][c.id];go("library");
-  try{await db.doc(c.coll+"/"+c.id).delete();if(tx)await db.doc("texts/"+c.id).delete();
-    toast(`Removed ${nm(c)}.`,async()=>{await db.doc(c.coll+"/"+c.id).set(strip(c));if(tx)await db.doc("texts/"+c.id).set({...tx})})}
+  try{await db.doc(c.coll+"/"+c.id).delete();const sid=slug(c.book,c.ch),stay=tx&&!c.from&&bookOf(c.book); /* a New Testament chapter keeps its text in its container */
+    if(stay&&sid!==c.id)await db.doc("texts/"+sid).set({...tx});if(tx&&!(stay&&sid===c.id))await db.doc("texts/"+c.id).delete();
+    toast(stay?`Removed ${nm(c)}. Its text is still in My New Testament.`:`Removed ${nm(c)}.`,async()=>{await db.doc(c.coll+"/"+c.id).set(strip(c));if(tx)await db.doc("texts/"+c.id).set({...tx})})}
   catch(e){D[c.coll][c.id]=c;render();toast("Couldn't remove it. Try again.")}
 }
 
@@ -119,7 +120,7 @@ function rToday(){
 }
 /* ---- library ---- */
 const tile=(c,l)=>`<button type="button" class="t${c.status?" off":""}" data-open="${esc(c.id)}"${c.status?"":` style="background:${col(R(c))}"`}><b>${esc(l)}</b><span>${c.status?dueTxt(c):!c.last&&known(c).size?"not graded yet":Math.round(R(c)*100)+"% · "+dueTxt(c)}</span>${known(c).size&&known(c).size<nreal(c)?`<span>${known(c).size} of ${plural(nreal(c),"verse")}</span><i class="tb">${vbar(c)}</i>`:""}${stale(c).length?`<span>${stale(c).length} to refresh</span>`:""}${vs(c.id).length?"":"<span>Add text</span>"}</button>`;
-const welcome=()=>`<article class="q wel"><h2>Welcome</h2><ol><li>Choose chapters from the New Testament, or paste any passage from the translation you use.</li><li>Learn it with first-letter hints, then recite it aloud or type it to get a grade.</li><li>Come back when a passage is due. The better you know it, the longer the wait.</li></ol><a href="#add"><button type="button" class="pri">Add your first passage</button></a><small>${Account.on?`Used this before? <a href="#account">Sign in</a> to bring your library here.`:"Your library is private and saved on this device. Have a backup? Load it at the bottom of Progress."}</small></article>`;
+const welcome=()=>`<article class="q wel"><h2>Welcome</h2><ol><li>Paste a book of the New Testament once, or any passage you like, and pick the chapters you want to learn.</li><li>Learn it with first-letter hints, then recite it aloud or type it to get a grade.</li><li>Come back when a passage is due. The better you know it, the longer the wait.</li></ol><a href="#add"><button type="button" class="pri">Add your first passage</button></a><small>${Account.on?`Used this before? <a href="#account">Sign in</a> to bring your library here.`:"Your library is private and saved on this device. Have a backup? Load it at the bottom of Progress."}</small></article>`;
 function rLib(){
   const none=loaded&&!all().length;$("lvl").innerHTML=loaded&&!none?lvl(stats()):"";$("wel").innerHTML=none?welcome():"";$("libtools").hidden=none;document.querySelector("#library .lg").hidden=none;if(none){$("books").innerHTML="";return}
   if(!loaded){$("books").innerHTML=`<div class="empty">Loading…</div>`;return}
@@ -149,13 +150,13 @@ function rPrev(){
 }
 async function save(e){
   e.preventDefault();if(!parsed)return;if(!db||!loaded){toast("Not connected yet. Try again in a moment.");return}
-  const ps=parsed,tr=esvWait&&ps.every(p=>p.book===esvWait.book)?"ESV":"";$("save").disabled=true;
-  try{const{ids}=await addPassages(ps,$("st").value,tr);esvWait=null;$("esvgo").hidden=true;$("paste").value="";$("ref").value="";rPrev();
+  const ps=parsed,tr="";$("save").disabled=true;
+  try{const{ids}=await addPassages(ps,$("st").value,tr);$("paste").value="";$("ref").value="";rPrev();
     toast(ps.length===1?`Saved ${pnm(ps[0])}.`:`Saved ${ps.length} passages.`);if(ps.length===1)open(ids[0]);else go("library")}
   catch(x){rPrev();const ok=x.ids?.length;toast(ok?`Saved ${ok} of ${ps.length}. Try again for the rest.`:"Couldn't save. Check your connection and try again.")}
 }
 function editText(c){
-  $("ref").value=nm(c).replace("–","-");$("paste").value=vs(c.id).map((v,i)=>v?(vfrom(c)+i)+" "+v:"").filter(Boolean).join("\n");esvWait=null;$("esvgo").hidden=true;go("add");rPrev();$("paste").focus();
+  $("ref").value=nm(c).replace("–","-");$("paste").value=vs(c.id).map((v,i)=>v?(vfrom(c)+i)+" "+v:"").filter(Boolean).join("\n");catBook="";go("add");rPrev();$("paste").focus();
 }
 /* ---- passage ---- */
 const toks=v=>String(v).replace(/[—–]/g," $& ").split(/\s+/).filter(Boolean),key=w=>(w.match(/[\p{L}\p{N}]/u)||[""])[0].normalize("NFD")[0]?.toLowerCase()||"";
@@ -164,7 +165,7 @@ function open(id){cameFrom=location.hash.startsWith("#p-")?cameFrom:location.has
 function rPass(){
   const c=get(cur);if(!c){if(loaded)$("phead").innerHTML=`<div class="empty">This passage isn't in your library.</div>`;return}
   const L=c.status==="learning",tx=vs(c.id);
-  $("phead").innerHTML=`<div class="row sp"><h1>${esc(nm(c))}</h1>${c.status?`<span class="pct" style="background:#6b5c63">${L?"Learning":"Paused"}</span>`:pct(c)}</div><p class="sm mute">${T[cur]?.tr==="ESV"?`<a href="https://www.esv.org" target="_blank" rel="noopener">ESV</a> · `:T[cur]?.tr==="BSB"?`<abbr title="Berean Standard Bible">BSB</abbr> · `:""}${[lastTxt(c),c.last&&BY[c.by],c.status?"":dueTxt(c),c.s?plural(c.s,"day")+" gap":"",plural(c.reps||0,"review")].filter(Boolean).join(" · ")}</p>${known(c).size?`<div class="lv"><div class="xpb">${vbar(c)}</div><span class="sm">${known(c).size} of ${plural(nreal(c),"verse")} word-perfect. ${stale(c).length?`${stale(c).length===1?"1 needs":stale(c).length+" need"} a refresh.`:`Next refresh ${fmt([...health(c).values()].reduce((m,o)=>o.due<m?o.due:m,"9999-12-31"))}.`}</span></div>`:""}${(c.hist||[]).length?`<div class="hist sm mute" aria-label="Grade history">${c.hist.slice(-30).map(h=>`<i title="${esc(fmt(h.d))}: ${GN[h.g]||""}" style="background:${GC[h.g]||"#999"}"></i>`).join("")}</div>`:""}`;
+  $("phead").innerHTML=`<div class="row sp"><h1>${esc(nm(c))}</h1>${c.status?`<span class="pct" style="background:#6b5c63">${L?"Learning":"Paused"}</span>`:pct(c)}</div><p class="sm mute">${T[cur]?.tr==="ESV"?`<a href="https://www.esv.org" target="_blank" rel="noopener">ESV</a> · `:""}${[lastTxt(c),c.last&&BY[c.by],c.status?"":dueTxt(c),c.s?plural(c.s,"day")+" gap":"",plural(c.reps||0,"review")].filter(Boolean).join(" · ")}</p>${known(c).size?`<div class="lv"><div class="xpb">${vbar(c)}</div><span class="sm">${known(c).size} of ${plural(nreal(c),"verse")} word-perfect. ${stale(c).length?`${stale(c).length===1?"1 needs":stale(c).length+" need"} a refresh.`:`Next refresh ${fmt([...health(c).values()].reduce((m,o)=>o.due<m?o.due:m,"9999-12-31"))}.`}</span></div>`:""}${(c.hist||[]).length?`<div class="hist sm mute" aria-label="Grade history">${c.hist.slice(-30).map(h=>`<i title="${esc(fmt(h.d))}: ${GN[h.g]||""}" style="background:${GC[h.g]||"#999"}"></i>`).join("")}</div>`:""}`;
   const weak=Object.keys(c.miss||{}).length;
   $("pctl").innerHTML=!tx.length?`<div class="empty" style="flex:1 1 100%;display:grid;gap:12px;justify-items:start">Paste the text once to turn on hints and the typing test.<button type="button" class="pri" data-a="edit">Add text</button></div>`
     :test?"":rec?pickBar(c):pickBar(c)+`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${stale(c).length?`<button type="button" data-a="stale">Refresh ${plural(stale(c).length,"verse")}</button>`:""}${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
@@ -380,13 +381,13 @@ $("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg")
 $("back").addEventListener("click",()=>go(cameFrom));
 $("find").addEventListener("input",rLib);$("sort").addEventListener("change",rLib);
 $("paste").addEventListener("input",rPrev);$("ref").addEventListener("input",rPrev);$("form").addEventListener("submit",save);
-$("clear").addEventListener("click",()=>{esvWait=null;$("esvgo").hidden=true;$("paste").value="";$("ref").value="";rPrev()});
+$("clear").addEventListener("click",()=>{$("paste").value="";$("ref").value="";rPrev()});
 $("lim").addEventListener("change",async e=>{const o=lim;lim=+e.target.value;rToday();try{await db.doc("settings/main").set({perDay:lim})}catch(x){lim=o;rToday();toast("Couldn't save your daily number.")}});
 $("tundo").addEventListener("click",async()=>{const u=undo;undo=null;$("toast").hidden=true;try{await u?.()}catch(e){toast("Couldn't undo. Check your connection.")}});
 $("backup").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(JSON.stringify({app:"scripture-memory",saved:now(),chapters:D.chapters,verses:D.verses,texts:T,settings:{perDay:lim}}));toast("Backup copied.")}catch(e){toast("Your browser blocked copying. Try again.")}});
 addEventListener("hashchange",route);
 /* a new version of the app is ready: switch to it unless something is in progress */
-let newer=false;const refresh=()=>{if(newer&&!test&&!rec&&!($("tres").hidden===false)&&!$("paste").value&&!document.activeElement?.matches?.("input,textarea,select"))location.reload()};
+let newer=false;const refresh=()=>{if(newer&&!test&&!rec&&!($("tres").hidden===false)&&!$("paste").value&&!$("shp").value&&!document.activeElement?.matches?.("input,textarea,select"))location.reload()};
 if(navigator.serviceWorker?.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>{newer=true;refresh()});
 addEventListener("hashchange",()=>setTimeout(refresh,50));
 let day=now();document.addEventListener("visibilitychange",()=>{if(!document.hidden){navigator.serviceWorker?.getRegistration?.().then(x=>x?.update()).catch(()=>{});refresh()}if(!document.hidden&&day!==now()){day=now();render()}});
@@ -396,8 +397,9 @@ $("impb").addEventListener("click",async()=>{
   let n=0,k=0;try{for(const coll of["chapters","verses"])for(const[id,c]of Object.entries(b[coll]||{})){const mine=D[coll][id];
     if(b.texts?.[id])await db.doc("texts/"+id).set(b.texts[id]);
     if(mine&&(mine.last||"")>(c.last||"")){k++;continue}await db.doc(coll+"/"+id).set(strip(c));n++}
+  let sh=0;for(const[id,t]of Object.entries(b.texts||{}))if(!b.chapters[id]&&!b.verses?.[id]&&!T[id]&&t?.verses){await db.doc("texts/"+id).set(t);sh++} /* containers */
   if(b.settings?.perDay)await db.doc("settings/main").set({perDay:b.settings.perDay});$("imp").value="";
-  toast(`Loaded ${plural(n,"passage")}.${k?` Kept newer progress on ${k}.`:""}`)}catch(e){toast("This device is out of space for the app.")}
+  toast(`Loaded ${plural(n,"passage")}.${sh?` Filled ${plural(sh,"chapter")} of text.`:""}${k?` Kept newer progress on ${k}.`:""}`)}catch(e){toast("This device is out of space for the app.")}
 });
 route();rPrev();
 const slow=setTimeout(()=>{if(!loaded)$("sum").textContent="Still loading. Check your connection, or reopen the page."},10000);

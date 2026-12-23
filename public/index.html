@@ -22,9 +22,13 @@
 
 <main id="add" hidden><div class="wrap" style="max-width:760px"><div><h1>Add Scripture</h1>
 </div>
-<section class="ct"><h2>Choose from the New Testament</h2><div class="row"><label class="f" for="cattr">Translation<select id="cattr"><option value="BSB">Berean Standard Bible (one tap)</option><option value="ESV">ESV (paste your own)</option></select></label><label class="f" for="catst">Where are you with it?<select id="catst"><option value="learning">Still learning it</option><option value="review">Memorized, ready to be graded</option></select></label></div>
-<div id="cat"></div><p id="catnote" class="sm mute"></p></section>
-<section style="display:grid;gap:8px"><h2>Or paste your own</h2><p class="mute">A chapter, a passage, one verse, a whole book, or a list of verses, from any translation. Keep the verse numbers in. Headings and footnotes are taken out for you.</p><div id="esvgo" class="sync" hidden></div></section>
+<section class="ct" id="catall"><h2>My New Testament</h2><p class="mute">Paste each book once. Then add any chapter to your library whenever you're ready to learn it. Your text is private to you.</p><div class="lv" id="cattot"></div><div id="cat"></div></section>
+<section class="ct" id="catone" hidden><button type="button" class="back" id="catback">← All books</button><div class="row sp"><h2 id="cath"></h2><button type="button" class="pri" id="catadd"></button></div>
+<div class="chg" id="chs"></div>
+<div id="shbox" class="ct"><label class="f" for="shp"><span id="shl"></span><textarea id="shp" rows="7" placeholder="Paste here" spellcheck="false"></textarea></label><p id="shgo" class="sm mute"></p><div id="shprev" aria-live="polite"></div></div>
+<div class="row"><button type="button" class="pri" id="shsave" disabled>Save text</button><button type="button" id="catnext" hidden></button></div>
+<label class="f" for="catst">When adding to your library<select id="catst"><option value="learning">Still learning it</option><option value="review">Memorized, ready to be graded</option></select></label></section>
+<section style="display:grid;gap:8px"><h2>Paste something else</h2><p class="mute">For an Old Testament chapter, a short passage, single verses or another translation. This goes straight into your library. Keep the verse numbers in. Headings and footnotes are taken out for you.</p></section>
 <form id="form" style="display:grid;gap:16px">
 <label class="f" for="paste">Text<textarea id="paste" rows="9" placeholder="Paste here, with the reference on the first line if you have it"></textarea></label>
 <label class="f" for="ref">Reference<input id="ref" autocomplete="off" placeholder="e.g. Jude, Romans 8, Psalm 23:1-4"><span id="refmsg" class="sm mute" style="font-weight:400">Only needed if it isn't in the text you pasted.</span></label>

@@ -99,7 +99,6 @@ details.more summary{cursor:pointer;min-height:44px;font-weight:600;display:flex
 #rlive:empty{display:none}
 #rmic.on{border-color:var(--s1);color:light-dark(#b02a2a,#ff9b9b);font-weight:600}#rmic.on::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--s1);margin-right:8px;animation:beat 1.2s ease-in-out infinite}@keyframes beat{50%{opacity:.3}}
 .ct{display:grid;gap:14px}.ct select{font-weight:400}#cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.bk{display:grid;gap:2px;text-align:left;justify-items:start;padding:10px 14px;height:auto}.bk span{font-size:13px;color:var(--mute);font-weight:400}.bk.on{border-color:var(--ring);box-shadow:inset 0 0 0 1px var(--ring)}
-.chs{grid-column:1/-1;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;display:grid;gap:12px}.chg{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}.chg button{display:grid;gap:0;padding:8px 4px;height:auto;justify-items:center}.chg span{font-size:12px;color:var(--mute);font-weight:400}.chg .got{background:var(--s4);border-color:var(--s4);color:#fff}.chg .got span{color:#fff}
-#esvgo ol{margin:0;padding-left:20px;display:grid;gap:4px}abbr{text-decoration:none}
-#esvgo a,#catnote a,#phead a,#acct a{color:light-dark(#8a1f44,#f0a9c0)}
+.bk{display:grid;gap:2px;text-align:left;justify-items:start;padding:10px 14px;height:auto}.bk span{font-size:13px;color:var(--mute);font-weight:400}
+.bk.full{border-color:var(--s4)}.bk.full span{color:light-dark(#1f7a46,#5fd394)}.bk:not(.full):not(.some){border-style:dashed}.chg .none{border-style:dashed;color:var(--mute);background:none}.chg{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}.chg button{display:grid;gap:0;padding:8px 4px;height:auto;justify-items:center}.chg span{font-size:12px;color:var(--mute);font-weight:400}.chg .got{background:var(--s4);border-color:var(--s4);color:#fff}.chg .got span{color:#fff}
+#shgo a,#phead a,#acct a{color:light-dark(#8a1f44,#f0a9c0)}

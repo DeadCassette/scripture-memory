@@ -15,4 +15,4 @@ Without steps 2 to 4 the app still works, and each library stays on its own devi
 
 `npm install`, then `npm run dev` for a local copy with a stand-in for accounts, and `npm test`. There is no build step. Netlify runs `npm run stamp`, which tells installed apps there is an update.
 
-The only Bible text included is the New Testament of the Berean Standard Bible, which is in the public domain. For any other translation, people paste their own.
+Bible text is never included here. People paste their own, and it stays private to them.

@@ -46,7 +46,8 @@ try:
     ok('no review day is lost and the newest wins',[h['d'] for h in c['hist']][1:]==['2030-01-01','2030-01-02'] and c['s']==20,c)
     ok('new passage arrives',doc(A,'chapters/philemon-1') is not None);ok('nothing left waiting',pend(A)==0 and pend(B)==0)
     # deleting
-    go(A,'p-philemon-1');A.click('details.more summary >> visible=true');A.click('[data-a=del]');A.wait_for_timeout(100);sync(A);sync(B);ok('removing a passage removes it everywhere',doc(B,'chapters/philemon-1') is None and doc(B,'texts/philemon-1') is None)
+    go(A,'p-philemon-1');A.click('details.more summary >> visible=true');A.click('[data-a=del]');A.wait_for_timeout(100);sync(A);sync(B);ok('removing a passage removes it everywhere',doc(B,'chapters/philemon-1') is None)
+    ok('but its text stays in its container',len(doc(B,'texts/philemon-1')['verses'])==25)
     # reload keeps the session; a second person sees nothing
     A.reload();A.wait_for_timeout(700);go(A,'account');ok('still signed in after reopening','m@example.com' in A.inner_text('#acct'))
     xc,C=device(390);sign(C,'friend@example.com','longpassword',True);ok("a friend's library is empty",C.evaluate('Store.keys("chapters").length')==0)
