@@ -32,7 +32,8 @@ function checkSpeech(verses,said,split){
       if(i)t(rows[rows.length-1][j]+6,3);if(!j&&i&&W[i-1].k!==W[i]?.k&&i<N)t(3,7); /* may begin at the start of any verse */if(j)t(r[j-1]+6,4);r[j]=c;op[i*(M+1)+j]=o}
     rows.push(r);if(rows.length>7)rows.shift();if(r[M]<=bc){bc=r[M];best=i}}
   /* stopping early is not the same as slipping, unless it's inside the last verse */
-  const lastK=verses.length-1;if(best===0||W[best-1].k===lastK)best=N;
+  const lastK=verses.length-1;const lastLen=W.filter(x=>x.k===lastK).length;
+  if(best===0||W[best-1].k===lastK&&N-best<=lastLen/2)best=N;
   else{let j=M,n=0;while(j&&op[best*(M+1)+j]===4){j--;n++}if(n>5)best=N}
   let i=best,j=M,ev=[];
   while(i||j){const o=op[i*(M+1)+j];if(o===7)break;if(o===3)ev.push({a:--i,b:-1,bj:j});else if(o===4)ev.push({a:-1,b:--j,at:i,bj:j});else if(o===2)ev.push({a:--i,b:--j,bj:j});
@@ -68,7 +69,9 @@ function checkSpeech(verses,said,split){
   const T=(a,b)=>W.slice(Math.max(0,a),b).map(x=>x.w).join(" ");
   /* which words were heard for which verse */
   const heard={};let hk=first;for(const e of ev){if(e.a>=0)hk=W[e.a].k;const h=heard[hk]=heard[hk]||[];if(e.ok)for(let q=e.b0;q<e.b1;q++)h.push(S[q].w);else if(e.b>=0)h.push(S[e.b].w)}
-  return{matched,spoken:M,lost,first,heard:Object.fromEntries(Object.entries(heard).map(([k,x])=>[verses[k].v,x.join(" ")])),stop:upto<lastK?verses[upto].v:null,cut:best<N&&W[best].k===upto,through:upto+1,
+  return{matched,spoken:M,lost,first,heard:Object.fromEntries(Object.entries(heard).map(([k,x])=>[verses[k].v,x.join(" ")])),stop:upto<lastK||best<N?verses[upto].v:null,
+    /* the very end was reached, not just started */
+    ended:best===N&&(hit[lastK]||0)/lastLen>=.7&&ev.some(e=>e.ok&&e.a>=N-2),cut:best<N&&W[best].k===upto,through:upto+1,
     slips:out.map(s=>{const v=verses[s.k].v;if(s.skip)return{v,skip:true,count:true,w:2};const f=s.A.length?s.A[0]:s.at,t=s.A.length?s.A[s.A.length-1]+1:s.at;let lo=f,hi=t;while(lo>0&&f-lo<4&&W[lo-1].k===s.k)lo--;while(hi<N&&hi-t<4&&W[hi].k===s.k)hi++;
       return{v,pre:T(lo,f),text:T(f,t),post:T(t,hi),said:s.B.map(q=>S[q].w).join(" "),maybe:s.maybe,count:s.count,w:s.w}})};
 }

@@ -37,9 +37,18 @@ try:
     g.select_option('#pkb','5');g.wait_for_timeout(50);ok('verses outside the choice are dimmed',g.locator('.vc.out').count()==2)
     g.click('[data-a=test]');ok('the typing test covers only those verses','of 5' in g.inner_text('#tpos'),g.inner_text('#tpos'));g.keyboard.type(''.join(w[0] for i in(0,1,2,3,4) for w in W[i].split()));g.wait_for_timeout(80)
     ok('finishing them is saved, not graded',ob()['prac'][0]['ok']==[1,2,3,4,5] and not ob()['last'] and g.locator('#tres [data-g]').count()==0,ob())
-    g.click('[data-a=rec]:visible');g.screenshot(path='/tmp/pk1.png');g.fill('#rt',talk(1,2,3)+' the builders');g.wait_for_timeout(500);ok('verses light up while words arrive','verses 1–3' in g.inner_text('#rlive') and g.locator('.vc.ok').count()==3,(g.inner_text('#rlive'),g.locator('.vc.ok').count()));g.screenshot(path='/tmp/pk2.png')
+    g.click('[data-a=rec]:visible');g.screenshot(path='/tmp/pk1.png');g.fill('#rt',talk(1,2,3)+' the builders');g.wait_for_timeout(500);ok('verses light up while words arrive',g.inner_text('#rlive')=='3 of 5 verses' and g.locator('.vc.got').count()==3 and g.locator('#rstrip .got.pop').count()==3,(g.inner_text('#rlive'),g.locator('.vc.got').count()));g.screenshot(path='/tmp/pk2.png')
     g.fill('#rt',talk(2,3).replace('cheerful','happy'));g.click('#rchk');g.wait_for_timeout(80);t=g.inner_text('#tres');ok('starting partway is understood','1 slip in verses 2–3' in t and 'his daughter sang a happy song along the road' in t and ob()['prac'][0]=={'d':ob()['prac'][0]['d'],'ok':[1,3,4,5],'no':[2]},(t,ob()['prac']));g.screenshot(path='/tmp/pk3.png')
     g.click('[data-a=recnew]');g.fill('#rt',talk(1,2,3,4,5));g.click('#rchk');g.wait_for_timeout(80);ok('picked verses done',"everything you picked" in g.inner_text('#tres'),g.inner_text('#tres'))
+    # finishing by itself, with words arriving a few at a time as phone dictation does
+    g.click('[data-a=recnew]');ok('the slider stays while reciting',g.is_visible('#sl'));g.evaluate('setPick(2,4)');ok('changing it updates the markers',g.inner_text('#rstrip').split()==['2','3','4'])
+    ws=talk(2,3,4).split();seen=[]
+    for n in range(3,len(ws)+1,3):
+        g.fill('#rt',' '.join(ws[:n]));g.wait_for_timeout(380);seen.append(g.locator('#rstrip .got').count())
+    ok('verses light one after another',seen==sorted(seen) and set(seen)>={0,1,2},seen);ok('it waits for the very end',g.is_visible('#rp'))
+    g.fill('#rt',' '.join(ws));g.wait_for_timeout(700);g.screenshot(path='/tmp/lv1.png');g.wait_for_timeout(2000);t=g.inner_text('#tres');ok('the last verse finishes the section','Verses 2–4 complete' in t and 'Word-perfect' in t and not g.is_visible('#rp'),t);g.wait_for_timeout(700);g.screenshot(path='/tmp/lv2.png')
+    g.click('#tres [data-a=rec]');g.wait_for_timeout(2500);ok('reopening to edit does not finish by itself',g.is_visible('#rp'))
+    g.click('[data-a=recclear]');g.fill('#rt',' '.join(ws));g.wait_for_timeout(3000);ok('words pasted all at once work too','Verses 2–4 complete' in g.inner_text('#tres'));g.evaluate('setPick(1,5)')
     # the slider
     def at(k,d): # drag a handle to a verse, 1 to 7
         q=g.locator('#sl').bounding_box();X=lambda v:q['x']+15+(q['width']-30)*(v-1)/6;now=int(g.input_value('#sl'+k));y=q['y']+24

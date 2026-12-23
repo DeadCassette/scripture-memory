@@ -36,7 +36,8 @@
 <input id="ti" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Type the first letter of the next word" placeholder="Type first letters">
 <div class="row" id="tbtn"><button type="button" data-a="reveal">Reveal word</button><button type="button" data-a="endtest">End test</button></div></div>
 <div id="rp" hidden><div class="row sp sm"><b id="rst" role="status"></b><span id="rn" class="mute"></span></div>
-<textarea id="rt" rows="4" aria-label="Your recitation" placeholder="Tap here, turn on your voice-to-text, and start reciting" spellcheck="false"></textarea><p id="rlive" class="sm" role="status"></p><p class="sm mute">Use any voice-to-text: the microphone key on your phone's keyboard, or a tool like Wispr Flow. Punctuation and capitals don't matter.</p><p id="rmsg" class="warn sm" role="alert"></p>
+<div class="strip" id="rstrip" aria-hidden="true"></div><p id="rlive" class="sm" role="status"></p>
+<textarea id="rt" rows="4" aria-label="Your recitation" placeholder="Tap here, turn on your voice-to-text, and start reciting" spellcheck="false"></textarea><p class="sm mute" id="rhelp">Use any voice-to-text: the microphone key on your phone's keyboard, or a tool like Wispr Flow. Punctuation and capitals don't matter.</p><p id="rmsg" class="warn sm" role="alert"></p>
 <div class="row"><button type="button" class="pri" id="rchk" data-a="reccheck">Check it</button><button type="button" data-a="recclear">Clear</button><button type="button" data-a="recstop">Close</button></div></div>
 <div id="tres" hidden></div>
 <div class="row" id="pctl"></div><div class="vg" id="grid"></div><p id="key" class="sm mute key" hidden><span><span class="pips"><i class="f"></i><i class="f"></i><i></i><i></i><i></i></span> days you've had it right</span><span><span class="hp"><i style="width:60%"></i></span> time left before a refresh</span></p>

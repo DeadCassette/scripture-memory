@@ -173,7 +173,7 @@ function rPass(){
   $("phead").innerHTML=`<div class="row sp"><h1>${esc(nm(c))}</h1>${c.status?`<span class="pct" style="background:#6b5c63">${L?"Learning":"Paused"}</span>`:pct(c)}</div><p class="sm mute">${[lastTxt(c),c.last&&BY[c.by],c.status?"":dueTxt(c),c.s?plural(c.s,"day")+" gap":"",plural(c.reps||0,"review")].filter(Boolean).join(" · ")}</p>${known(c).size?`<div class="lv"><div class="xpb">${vbar(c)}</div><span class="sm">${known(c).size} of ${plural(nverses(c),"verse")} word-perfect. ${stale(c).length?`${stale(c).length===1?"1 needs":stale(c).length+" need"} a refresh.`:`Next refresh ${fmt([...health(c).values()].reduce((m,o)=>o.due<m?o.due:m,"9999-12-31"))}.`}</span></div>`:""}${(c.hist||[]).length?`<div class="hist sm mute" aria-label="Grade history">${c.hist.slice(-30).map(h=>`<i title="${esc(fmt(h.d))}: ${GN[h.g]||""}" style="background:${GC[h.g]||"#999"}"></i>`).join("")}</div>`:""}`;
   const weak=Object.keys(c.miss||{}).length;
   $("pctl").innerHTML=!tx.length?`<div class="empty" style="flex:1 1 100%;display:grid;gap:12px;justify-items:start">Paste the text once to turn on hints and the typing test.<button type="button" class="pri" data-a="edit">Add text</button></div>`
-    :test||rec?"":pickBar(c)+`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${stale(c).length?`<button type="button" data-a="stale">Refresh ${plural(stale(c).length,"verse")}</button>`:""}${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
+    :test?"":rec?pickBar(c):pickBar(c)+`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${stale(c).length?`<button type="button" data-a="stale">Refresh ${plural(stale(c).length,"verse")}</button>`:""}${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
   $("pgrade").innerHTML=test||rec?"":tx.length?`<p class="sm mute">Recite the whole passage aloud for the grade that counts most. The typing test can grade it too, up to Good.</p>`:`<h2>Grade it by hand</h2>${gb(c)}`;
   $("pset").innerHTML=(L&&tx.length?`<label class="sm">Learned through verse <select id="upto"><option value="0">none</option>${tx.map((_,i)=>`<option${c.upto===vfrom(c)+i?" selected":""}>${vfrom(c)+i}</option>`).join("")}</select></label>`:"")
     +`${tx.length?`<button type="button" data-a="edit">Edit text</button>`:""}<button type="button" data-a="st-learning"${L?" hidden":""}>Move to learning</button><button type="button" data-a="st-paused"${c.status==="paused"?" hidden":""}>Pause reviews</button><button type="button" data-a="st-"${c.status?"":" hidden"}>Put in review</button><button type="button" data-a="del">Remove</button>${tx.length?`<div style="flex:1 1 100%;display:grid;gap:8px"><b class="sm">Grade by hand</b>${gb(c)}</div>`:""}`;
@@ -181,7 +181,7 @@ function rPass(){
 }
 function rGrid(){
   const c=get(cur);if(!c)return;const tx=vs(cur),f=vfrom(c),kn=health(c),rg=range(c);
-  $("grid").innerHTML=Array.from({length:nverses(c)},(_,i)=>{const v=f+i,t=tx[i],m=test?test.res[v]:live?.vs.includes(v)?(live.bad[v]?1:0):null,on=t&&(shown.has(v)&&!test);
+  $("grid").innerHTML=Array.from({length:nverses(c)},(_,i)=>{const v=f+i,t=tx[i],m=test?test.res[v]:null,on=t&&(shown.has(v)&&!test);
     const off=!test&&(v<rg.a||v>rg.b),cls=(off?" out":"")+(test||rec?(m!=null?(m===0?" ok":m<3?" meh":" bad"):"")+(test?.v===v?" cur":""):c.miss?.[v]?(c.miss[v]<3?" meh":" bad"):kn.has(v)?(kn.get(v).left>0?" ok":" ok old"):""),hv=kn.get(v),lv=hv?Math.min(hv.n,5):0;
     return`<div class="vc${on?" on":""}${cls}"><button type="button" class="hit" data-v="${v}" aria-label="Verse ${v}${hv?`, level ${lv} of 5, ${hv.left>0?"fresh until "+fmt(hv.due):"needs a refresh"}`:""}${on?", hide hint":""}">${v}</button>${hv?`<span class="pips" aria-hidden="true">${[1,2,3,4,5].map(x=>`<i${x<=lv?` class="f"`:""}></i>`).join("")}</span><span class="hp${hv.left<=.34?" low":""}" aria-hidden="true"><i style="width:${Math.max(hv.left,0)*100}%"></i></span>`:""}${on?`<span class="hl">${esc(fl(t))}</span>`:""}${t?`<button type="button" class="fw" data-full="${v}" aria-label="Show all of verse ${v}">Full</button>`:""}</div>`}).join("");
 }
@@ -195,7 +195,7 @@ function pickBar(c){const f=vfrom(c),n=nverses(c),l=f+n-1,{a,b}=range(c),o=s=>Ar
     <div class="pkr"><select id="pka" aria-label="First verse">${o(a)}</select><div class="sl" id="sl"><i></i><input type="range" id="sla" min="${f}" max="${l}" value="${a}" aria-label="First verse"><input type="range" id="slb" min="${f}" max="${l}" value="${b}" aria-label="Last verse"></div><select id="pkb" aria-label="Last verse">${o(b)}</select></div></div>`}
 /* moves the handles, menus and grid together, without rebuilding them mid-drag. One handle pushes the other along. */
 function setPick(a,b,lead){
-  const c=get(cur);if(!c)return;if(a>b){if(lead==="a")b=a;else a=b}picks[cur]={a,b};if(held){held=null;$("tres").hidden=true}showPick();rGrid();
+  const c=get(cur);if(!c)return;if(a>b){if(lead==="a")b=a;else a=b}picks[cur]={a,b};if(held){held=null;$("tres").hidden=true}showPick();rGrid();if(rec){live=null;manual=false;$("rmsg").textContent="";rRec();strip0();follow()}
 }
 function showPick(){
   const c=get(cur);if(!c||!$("sl"))return;const{a,b}=range(c),f=vfrom(c),w=nverses(c)-1,all=whole(c);
@@ -221,7 +221,7 @@ function rTest(){
 function step(miss){
   if(miss)test.bad.add(test.w);test.w++;test.tries=0;
   if(skip()){test.res[test.v]=test.bad.size;const nx=test.list.find(v=>v>test.v&&test.res[v]==null)??test.list.find(v=>test.res[v]==null);
-    if(nx==null){finish();return}test.v=nx;test.w=0;test.bad=new Set();skip();rGrid()}
+    if(nx==null){finish();return}const dv=test.v;test.v=nx;test.w=0;test.bad=new Set();skip();rGrid();const cell=document.querySelector(`#grid [data-v="${dv}"]`)?.parentNode;cell?.classList.add("got","pop");if(test.res[dv])cell?.classList.add("slip")}
   rTest();
 }
 function type(ch){
@@ -234,7 +234,8 @@ function finish(){
   const c=get(cur),t=test,n=Object.keys(t.res).length,m=Object.values(t.res).reduce((a,b)=>a+b,0);
   const g=Math.min(3,suggest(c,m,n)),part=t.only||n<vs(cur).filter(Boolean).length;
   end();held=null;
-  $("tres").hidden=false;$("tres").innerHTML=`<h2>${m?plural(m,"missed word"):"Word-perfect"} in ${plural(n,"verse")}</h2><p>${part?"Saved to your progress. Type or recite the whole passage to grade it.":audioToday(c)?"Today's audio grade stands, so this one is just practice.":saveBtn(c,g,"type")}</p>`;
+  const V=Object.keys(t.res).map(Number).sort((x,y)=>x-y);
+  $("tres").hidden=false;$("tres").innerHTML=doneMark(V,t.res,t.only?"Drill complete":V.length>1?`Verses ${V[0]}–${V[V.length-1]} complete`:`Verse ${V[0]} complete`)+`<h2>${m?plural(m,"missed word"):"Word-perfect"} in ${plural(n,"verse")}</h2><p>${part?"Saved to your progress. Type or recite the whole passage to grade it.":audioToday(c)?"Today's audio grade stands, so this one is just practice.":saveBtn(c,g,"type")}</p>`;
   $("tres").scrollIntoView({block:"start"});bank(t);
 }
 function end(){test=null;$("tp").hidden=true;$("ti").blur();rPass()}
@@ -250,8 +251,10 @@ function stopTest(){
   $("tres").hidden=false;$("tres").innerHTML=`<h2>${r.m?plural(r.m,"miss").replace("misss","misses"):"Word-perfect"} in ${plural(r.n,"verse")}</h2><p>Saved to your progress. ${left?`${plural(left,"verse")} to go${tot===left?" before this can be graded":" in the ones you picked"}.`:""}</p><div class="row"><button type="button" class="pri" data-a="resume">Keep going</button></div>`;
   $("tres").scrollIntoView({block:"start"});
 }
+/* the moment a run is finished */
+const doneMark=(V,miss,title)=>`<div class="fin${title?" yes":""}">${title?`<div class="row"><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>${esc(title)}</b></div>`:""}<div class="strip">${V.map((v,i)=>`<span class="got pop${miss[v]?" slip":""}" style="--d:${Math.min(i,25)*50}ms">${v}</span>`).join("")}</div></div>`;
 /* ---- recite aloud: any dictation tool types into the box, and the words are matched to verses ---- */
-let rec=false,chk=null,live=null,lt=0;const drafts={};
+let rec=false,chk=null,live=null,lt=0,at=0,manual=false;const drafts={};
 const scope=()=>{const c=get(cur),f=vfrom(c),{a,b}=range(c);return vs(cur).map((t,i)=>({v:f+i,t})).filter(x=>x.t&&x.v>=a&&x.v<=b)};
 const fits=r=>!(r.matched<3&&r.matched<r.spoken||r.matched/Math.max(1,r.spoken)<.4);
 /* verses covered, leaving out one that was only started */
@@ -259,16 +262,28 @@ const covered=(r,L)=>{const x=L.slice(r.first,r.stop?r.through:L.length).map(q=>
 function rRec(){
   const n=$("rt").value.trim().split(/\s+/).filter(Boolean).length;$("rp").hidden=!rec;$("rchk").disabled=!n;$("rn").textContent=n?plural(n,"word"):"";
   const c=get(cur);if(c)$("rst").textContent=whole(c)?"Recite as much as you like from memory.":`Recite verses ${range(c).a} to ${range(c).b} from memory.`;
-  $("rlive").textContent=live?.vs.length?`Heard so far: verse${live.vs.length>1?"s":""} ${live.vs[0]}${live.vs.length>1?"–"+live.vs[live.vs.length-1]:""}`:"";
+  $("rhelp").hidden=n>0;
+}
+/* a marker for each verse in play, above the box, so progress shows while the keyboard covers the grid */
+function strip0(){$("rstrip").innerHTML=scope().map(x=>`<span data-c="${x.v}">${x.v}</span>`).join("");paint(true)}
+/* light up finished verses in place. New ones pop one after another, even when the words arrive all at once. */
+function paint(quiet){
+  const on=new Set(live?.vs||[]);let i=0;
+  document.querySelectorAll("#rstrip [data-c]").forEach(el=>{const v=+el.dataset.c,was=el.classList.contains("got"),bad=!!live?.bad[v],cell=document.querySelector(`#grid [data-v="${v}"]`)?.parentNode;
+    for(const x of[el,cell])if(x){x.classList.toggle("got",on.has(v));x.classList.toggle("slip",on.has(v)&&bad);if(on.has(v)&&!was&&!quiet){x.style.setProperty("--d",Math.min(i,20)*90+"ms");x.classList.remove("pop");void x.offsetWidth;x.classList.add("pop")}}
+    if(on.has(v)&&!was)i++});
+  const n=on.size,t=scope().length;$("rlive").textContent=live?.done?"That's the last verse. Finishing up…":n?`${n} of ${plural(t,"verse")}`:"";return i;
 }
 /* light up verses while words arrive */
-function follow(){
-  clearTimeout(lt);lt=setTimeout(()=>{if(!rec)return;const L=scope(),t=$("rt").value;live=null;
-    if(t.trim()&&L.length<=80){const r=checkSpeech(L,t,toks);if(fits(r)){const bad={};r.slips.forEach(x=>{if(x.count)bad[x.v]=1});live={vs:covered(r,L),bad}}}
-    rRec();rGrid()},350);
+function follow(typed){
+  clearTimeout(lt);clearTimeout(at);lt=setTimeout(()=>{if(!rec)return;const L=scope(),t=$("rt").value;live=null;
+    if(t.trim()&&L.length<=80){const r=checkSpeech(L,t,toks);if(fits(r)){const bad={};r.slips.forEach(x=>{if(x.count)bad[x.v]=1});const vs=covered(r,L),end=L[L.length-1].v;live={vs:r.stop||r.ended?vs:vs.filter(v=>v!==end),bad,done:r.ended&&r.first===0}}}
+    if(live?.done&&!typed)manual=true;if(live&&manual)live.done=false; /* only finish by itself while words are coming in */
+    rRec();const fresh=paint();
+    if(live?.done)at=setTimeout(()=>{if(rec&&live?.done)check()},1400+Math.min(fresh,20)*90)},300);
 }
-function openRec(){chk=null;live=null;$("tres").hidden=true;shown.clear();full=0;rec=true;const b=$("rt");b.value=drafts[cur]||"";$("rmsg").textContent="";rPass();rRec();follow();b.focus({preventScroll:true});b.setSelectionRange(b.value.length,b.value.length);$("rp").scrollIntoView({block:"start"})}
-function closeRec(){rec=false;live=null;clearTimeout(lt);$("rp").hidden=true}
+function openRec(){chk=null;live=null;manual=false;$("tres").hidden=true;shown.clear();full=0;rec=true;const b=$("rt");b.value=drafts[cur]||"";$("rmsg").textContent="";rPass();rRec();strip0();follow();b.focus({preventScroll:true});b.setSelectionRange(b.value.length,b.value.length);$("rp").scrollIntoView({block:"start"})}
+function closeRec(){if(rec)$("rt").blur();rec=false;live=null;clearTimeout(lt);clearTimeout(at);$("rp").hidden=true}
 function check(){
   const c=get(cur);if(!c||!$("rt").value.trim())return;
   const L=scope(),total=vs(cur).filter(Boolean).length,r=checkSpeech(L,$("rt").value,toks);
@@ -284,7 +299,8 @@ function rRes(){
   const li=(s,i)=>`<li><div><b>${s.v}</b> ${s.skip?"Skipped this verse":`${esc(s.pre)} <mark>${s.text?esc(s.text):"＋"}</mark> ${esc(s.post)}<br><span class="sm mute">${!s.said?"Left out":s.text?"You said: "+esc(s.said):"Added: "+esc(s.said)}</span>`}</div><button type="button" data-slip="${i}">${s.count?"Don't count":"Count it"}</button></li>`;
   const row=on=>chk.slips.map((s,i)=>s.count===on?li(s,i):"").join(""),yes=row(true),no=row(false),more=chk.stop||V.length<chk.goal;
   const span=V.length?(V.length>1?`verses ${V[0]}–${V[V.length-1]}`:`verse ${V[0]}`):"";
-  $("tres").innerHTML=`<h2>${!V.length?"Not a full verse yet":`${m?plural(m,"slip"):"Word-perfect"} in ${span}`}</h2><p>${chk.all?saveBtn(c,g,"audio"):(V.length?"Saved to your progress. ":"")+(chk.cutAt?`Verse ${chk.cutAt} was only partly there, so it isn't counted yet. `:"")+(more?"":"That's everything you picked. ")+"Recite the whole passage to grade it."}</p>`
+  const fin=!more&&V.length>0;
+  $("tres").innerHTML=(V.length?doneMark(V,chk.miss,fin?`${whole(c)?nm(c):span[0].toUpperCase()+span.slice(1)} complete`:""):"")+`<h2>${!V.length?"Not a full verse yet":`${m?plural(m,"slip"):"Word-perfect"} in ${span}`}</h2><p>${chk.all?saveBtn(c,g,"audio"):(V.length?"Saved to your progress. ":"")+(chk.cutAt?`Verse ${chk.cutAt} was only partly there, so it isn't counted yet. `:"")+(more?"":"That's everything you picked. ")+"Recite the whole passage to grade it."}</p>`
     +(yes?`<h3>Slips</h3><ul class="slips">${yes}</ul>`:"")+(no?`<h3>Not counted</h3><p class="sm mute">Voice-to-text may have misheard these.</p><ul class="slips">${no}</ul>`:"")
     +(V.length?`<details class="more"${V.length<=8?" open":""}><summary>What was heard, verse by verse</summary><ol class="heard">${V.map(v=>`<li class="${chk.miss[v]?"no":"yes"}"><b>${v}</b> <span>${esc(chk.heard[v]||"(nothing heard)")}</span></li>`).join("")}</ol></details>`:"")
     +`<div class="row"><button type="button" data-a="rec">${more?"Keep reciting":"Edit the words"}</button><button type="button" data-a="recnew">Start over</button></div>`;
@@ -332,7 +348,7 @@ document.addEventListener("click",async e=>{
   const a=d.a;if(!a||!c)return;
   if(a==="rec")openRec();else if(a==="recnew"){delete drafts[cur];openRec()}
   else if(a==="recstop"){closeRec();rPass()}
-  else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;$("rmsg").textContent="";rRec();rGrid();$("rt").focus()}
+  else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;manual=false;$("rmsg").textContent="";rRec();paint(true);$("rt").focus()}
   else if(a==="reccheck")check();
   else if(a==="pkall")setPick(vfrom(c),vfrom(c)+nverses(c)-1)
   else if(a==="test")begin(false);else if(a==="weak")begin(true);else if(a==="stale")begin("stale");
@@ -351,7 +367,7 @@ document.addEventListener("input",e=>{if((e.target.id==="sla"||e.target.id==="sl
 /* tapping the bar moves the nearest handle there */
 document.addEventListener("click",e=>{const s=e.target.closest?.("#sl");if(!s||e.target.tagName==="INPUT"||!cur)return;const c=get(cur),q=s.getBoundingClientRect(),t=Math.min(1,Math.max(0,(e.clientX-q.left-15)/(q.width-30))),v=vfrom(c)+Math.round(t*(nverses(c)-1)),{a,b}=range(c);
   if(v<a||v<=b&&v-a<b-v)setPick(v,b,"a");else setPick(a,v,"b")});
-$("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg").textContent="";rRec();follow()});
+$("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg").textContent="";if(!$("rt").value.trim())manual=false;rRec();follow(true)});
 $("back").addEventListener("click",()=>go(cameFrom));
 $("find").addEventListener("input",rLib);$("sort").addEventListener("change",rLib);
 $("paste").addEventListener("input",rPrev);$("ref").addEventListener("input",rPrev);$("form").addEventListener("submit",save);

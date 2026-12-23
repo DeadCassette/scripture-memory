@@ -11,7 +11,7 @@ Rules
 - Never commit Bible text (the ESV is copyrighted). Use made-up sentences in tests.
 - Never commit secret or service_role keys. Only the publishable key belongs in `public/config.js`.
 - Everything except signing in and groups must work offline.
-- There is no built-in microphone, on purpose. People dictate into the text box with their own voice-to-text, and `checkSpeech` matches the words to verses, starting and stopping anywhere.
+- There is no built-in microphone, on purpose. People dictate into the text box with their own voice-to-text, and `checkSpeech` matches the words to verses, starting and stopping anywhere. Verses light up as words arrive, and the run finishes by itself after the last picked verse. Some tools (phone keyboards) send words live; others (Wispr Flow) paste them all at the end, so both must work.
 - Points and streaks are worked out from each passage's `hist` (graded reviews) and `prac` (verses practiced each day), never stored, so undo and syncing stay right.
 - Each verse stays fresh for 1, 3, 7, 14, then 30 days as it is word-perfect on 1 to 5+ different days (`health` in `app.js`). A slip resets it. Fading never removes points or progress.
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
