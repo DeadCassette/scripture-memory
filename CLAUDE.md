@@ -11,7 +11,7 @@ Rules
 - Never commit Bible text (the ESV is copyrighted). Use made-up sentences in tests.
 - Never commit secret or service_role keys. Only the publishable key belongs in `public/config.js`.
 - Everything except signing in and speech recognition must work offline.
-- Points and streaks are worked out from each passage's `hist`, never stored, so undo and syncing stay right.
+- Points and streaks are worked out from each passage's `hist` (graded reviews) and `prac` (verses practiced each day), never stored, so undo and syncing stay right.
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
 - Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.

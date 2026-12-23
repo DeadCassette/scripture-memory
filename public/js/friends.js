@@ -7,7 +7,7 @@ const Friends=(()=>{
   F.invite=c=>localStorage.setItem(IK,String(c).toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10));
   const show=()=>{if(!$("friends").hidden)rFriends()};
   const why=e=>{const m=String(e?.message||e),c=e?.code;return c==="PGRST202"||c==="42883"?"Groups aren't switched on for this site yet.":/no such code/.test(m)?"No group has that code. Check it and try again.":/group is full/.test(m)?"That group is full.":/too many groups/.test(m)?"You're in the most groups allowed. Leave one first.":/fetch|network/i.test(m)||!navigator.onLine?"You're offline. This is what we last saw.":"That didn't work. Try again in a moment."};
-  const totals=()=>{const s=stats(),w=week();let points=0;for(const c of all())for(const x of c.hist||[])if(x.d>=w&&x.d<=now())points+=pts(c,x);return{week:w,points,level:s.level,streak:s.cur,verses:s.verses}};
+  const totals=()=>{const s=stats(),w=week();let points=0;for(const c of all())for(const x of log(c))if(x.d>=w&&x.d<=now())points+=x.p;return{week:w,points,level:s.level,streak:s.cur,verses:s.verses}};
   async function push(){if(!F.groups?.length||!loaded)return false;const t=totals(),k=JSON.stringify(t);if(k===F.sent)return false;await Account.rpc("set_score",{score:t});F.sent=k;return true}
   async function fetchGroups(){const u=Account.user?.id,g=await Account.rpc("my_groups",{this_week:week()});if(Account.user?.id!==u)return;F.groups=g||[];localStorage.setItem(CK,JSON.stringify(F.groups))}
   F.load=async()=>{

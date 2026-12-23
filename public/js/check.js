@@ -65,7 +65,7 @@ function checkSpeech(verses,said,split){
       p.A=[...p.A,...mid,...s.A];p.bE=s.bE;p.B=Array.from({length:p.bE-p.bS},(_,q)=>p.bS+q);p.w=Math.max(p.A.length,p.B.length)>5?2:1}
     else out.push(s)}
   const T=(a,b)=>W.slice(Math.max(0,a),b).map(x=>x.w).join(" ");
-  return{matched,spoken:M,lost,stop:upto<lastK?verses[upto].v:null,through:upto+1,
+  return{matched,spoken:M,lost,stop:upto<lastK?verses[upto].v:null,cut:best<N&&W[best].k===upto,through:upto+1,
     slips:out.map(s=>{const v=verses[s.k].v;if(s.skip)return{v,skip:true,count:true,w:2};const f=s.A.length?s.A[0]:s.at,t=s.A.length?s.A[s.A.length-1]+1:s.at;let lo=f,hi=t;while(lo>0&&f-lo<4&&W[lo-1].k===s.k)lo--;while(hi<N&&hi-t<4&&W[hi].k===s.k)hi++;
       return{v,pre:T(lo,f),text:T(f,t),post:T(t,hi),said:s.B.map(q=>S[q].w).join(" "),maybe:s.maybe,count:s.count,w:s.w}})};
 }
