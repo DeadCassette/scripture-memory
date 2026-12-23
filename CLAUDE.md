@@ -11,13 +11,13 @@ Rules
 - Never commit Bible text (the ESV is copyrighted). Use made-up sentences in tests.
 - Never commit secret or service_role keys. Only the publishable key belongs in `public/config.js`.
 - Everything except signing in and groups must work offline.
-- There is no built-in microphone, on purpose. People dictate into the text box with their own voice-to-text, and `checkSpeech` matches the words to verses, starting and stopping anywhere. Verses light up as words arrive, and the run finishes by itself after the last picked verse. Some tools (phone keyboards) send words live; others (Wispr Flow) paste them all at the end, so both must work.
+- The built-in microphone (`mic.js`) is optional and must never block the text box, because speech recognition is missing or broken in some browsers. People can always dictate into the box with their own voice-to-text. `checkSpeech` matches the words to verses, starting and stopping anywhere. Verses light up as words arrive, and the run finishes by itself after the last picked verse. Some tools (phone keyboards) send words live; others (Wispr Flow) paste them all at the end, so both must work.
 - Points and streaks are worked out from each passage's `hist` (graded reviews) and `prac` (verses practiced each day), never stored, so undo and syncing stay right.
 - Each verse stays fresh for 1, 3, 7, 14, then 30 days as it is word-perfect on 1 to 5+ different days (`health` in `app.js`). A slip resets it. Fading never removes points or progress.
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
 - Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
 
-- The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so group changes together.
+- The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so changes collect on the `next` branch (free) and go to `main` together, once a day at most, when the owner says to push.
 
 Next up: design the Today screen; password reset by email (needs an email service set up in Supabase).

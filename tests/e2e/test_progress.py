@@ -49,6 +49,23 @@ try:
     g.fill('#rt',' '.join(ws));g.wait_for_timeout(700);g.screenshot(path='/tmp/lv1.png');g.wait_for_timeout(2000);t=g.inner_text('#tres');ok('the last verse finishes the section','Verses 2–4 complete' in t and 'Word-perfect' in t and not g.is_visible('#rp'),t);g.wait_for_timeout(700);g.screenshot(path='/tmp/lv2.png')
     g.click('#tres [data-a=rec]');g.wait_for_timeout(2500);ok('reopening to edit does not finish by itself',g.is_visible('#rp'))
     g.click('[data-a=recclear]');g.fill('#rt',' '.join(ws));g.wait_for_timeout(3000);ok('words pasted all at once work too','Verses 2–4 complete' in g.inner_text('#tres'));g.evaluate('setPick(1,5)')
+    # words streaming in without a pause must still light verses up
+    g.click('[data-a=recnew]');g.evaluate("""w=>{window.peak=[];let i=0;const b=$("rt"),t=setInterval(()=>{b.value=w.slice(0,++i).join(" ");b.dispatchEvent(new Event("input",{bubbles:true}));peak.push(document.querySelectorAll("#rstrip .got").length);if(i>=w.length)clearInterval(t)},120)}""",talk(1,2,3,4).split());g.wait_for_timeout(120*len(talk(1,2,3,4).split())+300);pk=g.evaluate('peak');ok('verses light up without waiting for a pause',set(pk)>={0,1,2,3},pk);g.click('[data-a=recstop]')
+    # the built-in microphone, with a stand-in for the browser's speech recognition
+    def mic(js):
+        m=b.new_context(viewport={'width':390,'height':760}).new_page();m.on('pageerror',lambda e:errs.append(str(e)));m.add_init_script(js);m.goto(U+'#add');m.wait_for_timeout(200);m.fill('#paste','Obadiah 1:1-7\n'+' '.join(f'{i+1} {x}' for i,x in enumerate(W)));m.click('#save');m.wait_for_timeout(150);m.evaluate('setPick(1,3)');m.click('[data-a=rec]:visible');return m
+    fake="""window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){window.SPK=this;this.w=[];setTimeout(()=>this.onstart?.(),30)}abort(){window.stopped=(window.stopped||0)+1}stop(){this.onend?.()}
+      hear(t,f){const r=[{transcript:t}];r.isFinal=f;this.onresult({results:[r]})}}"""
+    m=mic(fake);m.click('#rmic');m.wait_for_timeout(80);ok('the microphone starts','Stop' in m.inner_text('#rmic'));m.screenshot(path='/tmp/mc1.png')
+    ws=talk(1,2).split();lit=[]
+    for n in range(1,len(ws)+1): m.evaluate('t=>SPK.hear(t,false)',' '.join(ws[:n]));m.wait_for_timeout(110);lit.append(m.locator('#rstrip .got').count())
+    m.wait_for_timeout(350);ok('verses light up as you speak',lit[0]==0 and 1 in lit and m.locator('#rstrip .got').count()==2,lit)
+    m.evaluate('SPK.onend()');m.wait_for_timeout(80);m.evaluate('t=>SPK.hear(t,true)',talk(3));m.wait_for_timeout(200);ok('it carries on when the browser stops listening',m.input_value('#rt')==talk(1,2,3),m.input_value('#rt'))
+    m.wait_for_timeout(2600);ok('it finishes and turns itself off','Verses 1–3 complete' in m.inner_text('#tres') and m.evaluate('Mic.state')=='off',m.inner_text('#tres'))
+    m=mic("window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){}abort(){}}");m.click('#rmic');m.wait_for_timeout(6300);ok('a microphone that never starts gives up',"isn't working here" in m.inner_text('#rmsg') and m.is_enabled('#rmic') and m.inner_text('#rmic')=='Use microphone',m.inner_text('#rmsg'));m.fill('#rt',talk(1,2,3));m.wait_for_timeout(2800);ok('and the box still works','complete' in m.inner_text('#tres'))
+    m=mic("window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){setTimeout(()=>this.onend?.(),5)}abort(){}}");m.click('#rmic');m.wait_for_timeout(800);ok('one that keeps quitting gives up',"isn't working here" in m.inner_text('#rmsg'))
+    m=mic("window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){setTimeout(()=>this.onerror?.({error:'not-allowed'}),5)}abort(){}}");m.click('#rmic');m.wait_for_timeout(100);ok('a blocked microphone is explained','blocked' in m.inner_text('#rmsg'))
+    m=mic("delete window.SpeechRecognition;delete window.webkitSpeechRecognition");ok('no button where there is no support',not m.is_visible('#rmic'))
     # the slider
     def at(k,d): # drag a handle to a verse, 1 to 7
         q=g.locator('#sl').bounding_box();X=lambda v:q['x']+15+(q['width']-30)*(v-1)/6;now=int(g.input_value('#sl'+k));y=q['y']+24
@@ -57,7 +74,7 @@ try:
     ok('dragging the last handle',at('b',4)==('1','4'));ok('dragging the first handle',at('a',2)==('2','4') and 'verses 2–4 (3)' in g.inner_text('#pkt') and g.locator('.vc.out').count()==4,g.inner_text('#pkt'));g.screenshot(path='/tmp/sl1.png')
     ok('a handle pushes the other along',at('a',6)==('6','6'));ok('and they come apart either way',at('a' if g.evaluate('$("sla").style.zIndex')=='3' else 'b',5) in(('5','6'),('5','5')))
     q=g.locator('#sl').bounding_box();g.mouse.click(q['x']+15+(q['width']-30)*2/6,q['y']+24);ok('tapping the bar moves the nearest handle',g.input_value('#pka')=='3');g.focus('#slb');g.keyboard.press('Home');ok('it works from the keyboard',(g.input_value('#pka'),g.input_value('#pkb'))==('1','1'))
-    g.click('[data-a=pkall]');g.click('[data-a=recnew]');g.fill('#rt',talk(1,2,3,4,5,6,7));g.click('#rchk');g.wait_for_timeout(80);ok('the whole passage can be graded','Save grade: Easy' in g.inner_text('#tres'),g.inner_text('#tres'))
+    g.click('[data-a=pkall]');g.click('[data-a=rec]:visible');g.fill('#rt',talk(1,2,3,4,5,6,7));g.click('#rchk');g.wait_for_timeout(80);ok('the whole passage can be graded','Save grade: Easy' in g.inner_text('#tres'),g.inner_text('#tres'))
     g.click('[data-a=recnew]');g.fill('#rt','what is the weather like in new york today');g.click('#rchk');ok('unrelated words are refused',"doesn't sound like" in g.inner_text('#rmsg'))
     # verse timers
     put=lambda prac,extra='':g.evaluate('([p,x])=>{const c=Store.get("chapters/jude-1"),d=n=>addD(now(),-n);Store.put("chapters/jude-1",{...c,hist:[],last:null,s:null,miss:{},prac:p.map(([n,ok,no])=>({d:d(n),ok,no}))})}',[prac,extra])

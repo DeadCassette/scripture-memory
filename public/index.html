@@ -37,8 +37,8 @@
 <div class="row" id="tbtn"><button type="button" data-a="reveal">Reveal word</button><button type="button" data-a="endtest">End test</button></div></div>
 <div id="rp" hidden><div class="row sp sm"><b id="rst" role="status"></b><span id="rn" class="mute"></span></div>
 <div class="strip" id="rstrip" aria-hidden="true"></div><p id="rlive" class="sm" role="status"></p>
-<textarea id="rt" rows="4" aria-label="Your recitation" placeholder="Tap here, turn on your voice-to-text, and start reciting" spellcheck="false"></textarea><p class="sm mute" id="rhelp">Use any voice-to-text: the microphone key on your phone's keyboard, or a tool like Wispr Flow. Punctuation and capitals don't matter.</p><p id="rmsg" class="warn sm" role="alert"></p>
-<div class="row"><button type="button" class="pri" id="rchk" data-a="reccheck">Check it</button><button type="button" data-a="recclear">Clear</button><button type="button" data-a="recstop">Close</button></div></div>
+<textarea id="rt" rows="4" aria-label="Your recitation" placeholder="Tap here, turn on your voice-to-text, and start reciting" spellcheck="false"></textarea><p class="sm mute" id="rhelp">Tap Use microphone to see verses light up as you speak, or use your own voice-to-text: the microphone key on your phone's keyboard, or a tool like Wispr Flow. Punctuation and capitals don't matter.</p><p id="rmsg" class="warn sm" role="alert"></p>
+<div class="row"><button type="button" class="pri" id="rchk" data-a="reccheck">Check it</button><button type="button" id="rmic" data-a="mic" hidden>Use microphone</button><button type="button" data-a="recclear">Clear</button><button type="button" data-a="recstop">Close</button></div></div>
 <div id="tres" hidden></div>
 <div class="row" id="pctl"></div><div class="vg" id="grid"></div><p id="key" class="sm mute key" hidden><span><span class="pips"><i class="f"></i><i class="f"></i><i></i><i></i><i></i></span> days you've had it right</span><span><span class="hp"><i style="width:60%"></i></span> time left before a refresh</span></p>
 <div id="pgrade" style="display:grid;gap:8px"></div>
@@ -62,6 +62,7 @@
 <script src="js/books.js"></script>
 <script src="js/parse.js"></script>
 <script src="js/check.js"></script>
+<script src="js/mic.js"></script>
 <script src="js/store.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/account.js"></script>

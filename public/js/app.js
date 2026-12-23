@@ -275,15 +275,30 @@ function paint(quiet){
   const n=on.size,t=scope().length;$("rlive").textContent=live?.done?"That's the last verse. Finishing up…":n?`${n} of ${plural(t,"verse")}`:"";return i;
 }
 /* light up verses while words arrive */
+/* checks at a steady pace while words stream in, instead of waiting for a pause */
+let pace=250;
 function follow(typed){
-  clearTimeout(lt);clearTimeout(at);lt=setTimeout(()=>{if(!rec)return;const L=scope(),t=$("rt").value;live=null;
+  clearTimeout(at);if(typed)follow.typed=true;if(lt)return;
+  lt=setTimeout(()=>{lt=0;const typed=follow.typed;follow.typed=false;if(!rec)return;const L=scope(),t=$("rt").value,t0=performance.now();live=null;
     if(t.trim()&&L.length<=80){const r=checkSpeech(L,t,toks);if(fits(r)){const bad={};r.slips.forEach(x=>{if(x.count)bad[x.v]=1});const vs=covered(r,L),end=L[L.length-1].v;live={vs:r.stop||r.ended?vs:vs.filter(v=>v!==end),bad,done:r.ended&&r.first===0}}}
+    pace=Math.min(1500,Math.max(250,(performance.now()-t0)*3));
     if(live?.done&&!typed)manual=true;if(live&&manual)live.done=false; /* only finish by itself while words are coming in */
     rRec();const fresh=paint();
-    if(live?.done)at=setTimeout(()=>{if(rec&&live?.done)check()},1400+Math.min(fresh,20)*90)},300);
+    if(live?.done)at=setTimeout(()=>{if(rec&&live?.done)check()},1400+Math.min(fresh,20)*90)},pace);
 }
-function openRec(){chk=null;live=null;manual=false;$("tres").hidden=true;shown.clear();full=0;rec=true;const b=$("rt");b.value=drafts[cur]||"";$("rmsg").textContent="";rPass();rRec();strip0();follow();b.focus({preventScroll:true});b.setSelectionRange(b.value.length,b.value.length);$("rp").scrollIntoView({block:"start"})}
-function closeRec(){if(rec)$("rt").blur();rec=false;live=null;clearTimeout(lt);clearTimeout(at);$("rp").hidden=true}
+function micState(s,why){
+  const b=$("rmic");b.hidden=!Mic.ok;b.disabled=s==="starting";b.classList.toggle("on",s==="on");b.textContent=s==="on"?"Stop microphone":s==="starting"?"Starting…":"Use microphone";
+  if(s==="starting")$("rmsg").textContent="";
+  if(why==="blocked")$("rmsg").textContent="The microphone is blocked for this site. Allow it in your browser settings, or use your own voice-to-text in the box.";
+  else if(why==="nomic")$("rmsg").textContent="No microphone was found.";
+  else if(why==="failed")$("rmsg").textContent="This browser's microphone isn't working here. It needs internet, and some browsers don't support it. Your own voice-to-text still works in the box.";
+}
+function micToggle(){
+  if(Mic.state!=="off"){Mic.stop();return}
+  $("rt").blur();Mic.start($("rt").value,{state:micState,text:t=>{if(!rec)return;const b=$("rt");b.value=drafts[cur]=t;b.scrollTop=1e6;rRec();follow(true)}});
+}
+function openRec(){chk=null;live=null;manual=false;$("tres").hidden=true;shown.clear();full=0;rec=true;const b=$("rt");b.value=drafts[cur]||"";$("rmsg").textContent="";micState("off");rPass();rRec();strip0();follow();b.focus({preventScroll:true});b.setSelectionRange(b.value.length,b.value.length);$("rp").scrollIntoView({block:"start"})}
+function closeRec(){if(rec)$("rt").blur();rec=false;live=null;Mic.stop();clearTimeout(lt);lt=0;clearTimeout(at);$("rp").hidden=true}
 function check(){
   const c=get(cur);if(!c||!$("rt").value.trim())return;
   const L=scope(),total=vs(cur).filter(Boolean).length,r=checkSpeech(L,$("rt").value,toks);
@@ -346,9 +361,9 @@ document.addEventListener("click",async e=>{
     if(test){if(test.list.includes(v)){delete test.res[v];test.v=v;test.w=0;test.tries=0;test.bad=new Set();skip();rGrid();rTest()}$("ti").focus({preventScroll:true});return}
     shown.has(v)?shown.delete(v):shown.add(v);rPass();return}
   const a=d.a;if(!a||!c)return;
-  if(a==="rec")openRec();else if(a==="recnew"){delete drafts[cur];openRec()}
+  if(a==="mic")micToggle();else if(a==="rec")openRec();else if(a==="recnew"){delete drafts[cur];openRec()}
   else if(a==="recstop"){closeRec();rPass()}
-  else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;manual=false;$("rmsg").textContent="";rRec();paint(true);$("rt").focus()}
+  else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;manual=false;$("rmsg").textContent="";Mic.typed("");rRec();paint(true);if(Mic.state==="off")$("rt").focus()}
   else if(a==="reccheck")check();
   else if(a==="pkall")setPick(vfrom(c),vfrom(c)+nverses(c)-1)
   else if(a==="test")begin(false);else if(a==="weak")begin(true);else if(a==="stale")begin("stale");
@@ -367,7 +382,7 @@ document.addEventListener("input",e=>{if((e.target.id==="sla"||e.target.id==="sl
 /* tapping the bar moves the nearest handle there */
 document.addEventListener("click",e=>{const s=e.target.closest?.("#sl");if(!s||e.target.tagName==="INPUT"||!cur)return;const c=get(cur),q=s.getBoundingClientRect(),t=Math.min(1,Math.max(0,(e.clientX-q.left-15)/(q.width-30))),v=vfrom(c)+Math.round(t*(nverses(c)-1)),{a,b}=range(c);
   if(v<a||v<=b&&v-a<b-v)setPick(v,b,"a");else setPick(a,v,"b")});
-$("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg").textContent="";if(!$("rt").value.trim())manual=false;rRec();follow(true)});
+$("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg").textContent="";if(!$("rt").value.trim())manual=false;Mic.typed($("rt").value);rRec();follow(true)});
 $("back").addEventListener("click",()=>go(cameFrom));
 $("find").addEventListener("input",rLib);$("sort").addEventListener("change",rLib);
 $("paste").addEventListener("input",rPrev);$("ref").addEventListener("input",rPrev);$("form").addEventListener("submit",save);
