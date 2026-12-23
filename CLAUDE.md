@@ -3,8 +3,9 @@
 Offline-first Bible memory app: plain HTML, CSS and JavaScript, no framework and no build step. Classic scripts share one global scope, so check for name clashes. Load order is in `public/index.html`.
 
 - `public/js/parse.js` reads pasted Scripture. `check.js` compares speech with the saved text. `app.js` has the screens, grading, points and levels.
-- `store.js` is the device's library (localStorage). Every change goes through `Store.db()` so sync notices it. `sync.js` pulls, merges and pushes. `account.js` is sign-in.
-- `supabase/schema.sql` is the whole database. It must stay safe to run twice, and row level security must stay on.
+- `store.js` is the device's library (localStorage). Every change goes through `Store.db()` so sync notices it. `sync.js` pulls, merges and pushes. `account.js` is sign-in. `friends.js` is friend groups.
+- Library is the home screen. The Today screen is hidden (`TODAY_TAB` in `app.js`) until its design is decided.
+- `supabase/schema.sql` is the whole database. It must stay safe to run twice, and row level security must stay on. Group tables have no direct access at all: go through the functions, and never return emails or passages. After changing it, the owner has to rerun it by hand in Supabase, so the app must cope with the older version until then.
 
 Rules
 - Never commit Bible text (the ESV is copyrighted). Use made-up sentences in tests.
@@ -13,6 +14,8 @@ Rules
 - Points and streaks are worked out from each passage's `hist`, never stored, so undo and syncing stay right.
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
-- Before committing run `npm test`, `python3 tests/e2e/test_sync.py` (needs Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
+- Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
 
-Next up: friend groups with an opt-in weekly leaderboard; password reset by email (needs an email service set up in Supabase).
+- The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so group changes together.
+
+Next up: design the Today screen; password reset by email (needs an email service set up in Supabase).

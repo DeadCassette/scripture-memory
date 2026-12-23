@@ -15,7 +15,7 @@ createServer(async(q,r)=>{
     if(u.pathname==="/auth/v1/signup"){const id=randomUUID();try{await db.query("insert into auth.users values($1,$2,$3)",[id,j.email,j.password])}catch(e){return out(422,{code:"user_already_exists",msg:"User already registered"})}return out(200,sess({id,email:j.email}))}
     if(u.pathname==="/auth/v1/token"){const pw=u.searchParams.get("grant_type")==="password";const x=pw?await db.query("select * from auth.users where email=$1 and pw=$2",[j.email,j.password]):await db.query("select * from auth.users where id=$1",[j.refresh_token]);return x.rows[0]?out(200,sess(x.rows[0])):out(400,{code:"invalid_credentials",msg:"Invalid login credentials"})}
     if(u.pathname==="/auth/v1/logout")return out(204);
-    if(u.pathname.startsWith("/rest/v1/rpc/")){const f=u.pathname.slice(13),[sql,a]={pull_items:["select public.pull_items($1) x",[j.since??null]],push_items:["select public.push_items($1) x",[j.changes]],delete_account:["select public.delete_account() x",[]]}[f];
+    if(u.pathname.startsWith("/rest/v1/rpc/")){const f=u.pathname.slice(13),ks=Object.keys(j);if(!/^[a-z_]+$/.test(f)||ks.some(k=>!/^[a-z_]+$/.test(k)))return out(400,{});const sql=`select public.${f}(${ks.map((k,i)=>`${k}=>$${i+1}`).join(",")}) x`,a=ks.map(k=>j[k]);
       const x=await as(uid?"authenticated":"anon",uid,t=>t.query(sql,a));return out(200,x.rows[0].x||null)}
     if(u.pathname==="/test/sql"){try{const x=await as(j.role,j.uid,t=>t.query(j.sql));return out(200,x.rows)}catch(e){return out(200,{error:e.message})}}
   }catch(e){return out(400,{code:e.code,message:e.message})}

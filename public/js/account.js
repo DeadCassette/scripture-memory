@@ -9,8 +9,8 @@ const Account=(()=>{
   A.begin=u=>{
     if(A.user?.id===u.id)return true;
     if(!claimDevice(u.id)){A.sb.auth.signOut({scope:"local"});A.error="This device still has unsaved changes from another account. Sign in to that account first so they can be saved.";show();return false}
-    A.user=u;A.error="";A.sync=makeSync(rpc,u.id,(s,e)=>{A.state=s;if(s==="ok")A.at=new Date();if(e)console.warn("sync",e);show()});A.sync.run();return true};
-  A.end=()=>{A.sync?.stop();A.sync=null;A.user=null;A.state=""};
+    A.user=u;A.error="";A.sync=makeSync(rpc,u.id,(s,e)=>{A.state=s;if(s==="ok"){A.at=new Date();Friends.synced()}if(e)console.warn("sync",e);show()});A.sync.run();return true};
+  A.end=()=>{A.sync?.stop();A.sync=null;A.user=null;A.state="";Friends.reset()};
   let t=0;Store.onChange(()=>{clearTimeout(t);t=setTimeout(()=>A.sync?.run(),1200);show()});
   addEventListener("online",()=>A.sync?.run());addEventListener("offline",()=>{if(A.user){A.state="offline";show()}});
   document.addEventListener("visibilitychange",()=>{clearTimeout(t);A.sync?.run()});
@@ -27,7 +27,7 @@ function rAcct(){
     el.innerHTML=`<p class="mute">An account keeps your library safe and in step on every device. The app still works offline.${n?` The ${plural(n,"passage")} on this device will be added to it.`:""}</p>
     <form id="acf" class="acf"><label class="f">Email<input id="acem" type="email" autocomplete="username" required></label><label class="f">Password<input id="acpw" type="password" minlength="8" required autocomplete="${acctNew?"new-password":"current-password"}">${acctNew?`<span class="sm mute" style="font-weight:400">At least 8 characters. Use one you don't use elsewhere.</span>`:""}</label>
     <p id="acmsg" class="warn sm" role="alert">${esc(A.error)}</p><button class="pri" id="acgo">${acctNew?"Create account":"Sign in"}</button><button type="button" data-ac="swap">${acctNew?"I already have an account":"Create a new account"}</button></form>
-    <p class="sm mute">We store your email, your passages and your review history, and nothing else. <a href="privacy.html">Privacy</a></p>`;return}
+    <p class="sm mute">We store your email, your passages and your review history. If you join a group, its members see your display name and weekly totals, never your email or passages. <a href="privacy.html">Privacy</a></p>`;return}
   const p=A.pending(),st=A.state==="syncing"?"Saving…":A.state==="offline"?"You're offline":A.state==="error"?"Couldn't reach your account":p?"Saving soon":"Everything is saved";
   el.innerHTML=`<p>Signed in as <b>${esc(A.user.email)}</b></p><div class="sync" role="status"><b>${st}</b><span class="sm mute">${p?`${plural(p,"change")} waiting to be saved to your account. ${A.state==="offline"||A.state==="error"?"They're safe on this device until then.":""}`:A.at?"Last checked at "+A.at.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}</span></div>
   <div class="row"><button type="button" data-ac="sync">Sync now</button><button type="button" data-ac="out">Sign out</button><button type="button" class="dang" data-ac="del">Delete account</button></div>
@@ -52,4 +52,4 @@ document.addEventListener("click",async e=>{
   if(a==="del!"){try{await A.rpc("delete_account",{})}catch(x){toast("Couldn't delete your account. Check your connection and try again.");return}}
   if(a==="out"||a==="out!"||a==="del!"){acctAsk="";A.end();Store.clear();try{await A.sb.auth.signOut({scope:"local"})}catch(x){}rAcct();toast(a==="del!"?"Your account and library are deleted.":"Signed out. Your library is safe in your account.")}
 });
-if(Account.on)$("navacct").hidden=false;
+if(Account.on)$("navacct").hidden=$("navfr").hidden=false;

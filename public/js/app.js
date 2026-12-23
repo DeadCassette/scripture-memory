@@ -75,7 +75,9 @@ function stats(){
   return{xp,week,reviews,perfect,audio,big,best,cur,clean,back,days:days.size,level,verses,books,rank:RANKS[Math.min(level,RANKS.length)-1]};
 }
 const lvl=s=>{const a=need(s.level),b=need(s.level+1);return`<div class="row sp"><b>Level ${s.level}: ${s.rank[0]}</b><span class="sm mute">${s.xp-a} of ${b-a} points to level ${s.level+1}</span></div><div class="xpb" role="img" aria-label="${Math.round((s.xp-a)/(b-a)*100)}% of the way to level ${s.level+1}"><i style="width:${(s.xp-a)/(b-a)*100}%"></i></div><span class="sm mute">${s.rank[0]} ${s.rank[1]} (${s.rank[2]}).</span>`};
-/* ---- today ---- */
+/* ---- today ----
+   Hidden while its design is worked out. Set TODAY_TAB to true and add its link to the nav to bring it back. */
+const TODAY_TAB=false,HOME=TODAY_TAB?"today":"library";
 function rToday(){
   const t=now(),it=all().filter(active);$("lim").value=String(lim);
   const d=it.filter(c=>due(c)<=t&&c.last!==t).sort((a,b)=>R(a)-R(b)||(a.order??999)-(b.order??999)),done=it.filter(c=>c.last===t).length;
@@ -84,7 +86,7 @@ function rToday(){
   if(!loaded)return;
   $("lvt").innerHTML=all().length?lvl(stats()):"";
   if(!all().length){$("sum").textContent="Memorize Scripture and keep it.";$("learn").innerHTML=$("soon").innerHTML="";
-    $("queue").innerHTML=`<article class="q wel"><h2>Welcome</h2><ol><li>Paste any verse, passage, chapter or whole book from the translation you use.</li><li>Learn it with first-letter hints, then recite it aloud or type it to get a grade.</li><li>Come back each day for a short list of what's due.</li></ol><a href="#add"><button type="button" class="pri">Add your first passage</button></a><small>${Account.on?`Used this before? <a href="#account">Sign in</a> to bring your library here.`:"Your library is private and saved on this device. Have a backup? Load it at the bottom of Progress."}</small></article>`;return}
+    $("queue").innerHTML=welcome();return}
   $("sum").textContent=!it.length?"Nothing in review yet.":[q.length?plural(q.length,"passage")+" to recite":"Done for today",done?done+" reviewed":"",d.length>q.length?d.length-q.length+" more waiting":""].filter(Boolean).join(" · ");
   $("queue").innerHTML=q.length?q.map(c=>`<article class="q"><div class="row sp"><h2>${esc(nm(c))}</h2>${pct(c)}</div><small>${lastTxt(c)}${vs(c.id).length?"":" · no text yet"}</small><button type="button" class="pri" data-open="${esc(c.id)}">Practice</button></article>`).join("")
     :`<div class="done"><b>${done?"Today’s manna is gathered.":it.length?"Nothing due today.":"Start your library."}</b>${d.length?`${d.length} more waiting. Raise the daily number to keep going.`:it.length?"":"Add a passage and it will show up here."}</div>`;
@@ -94,10 +96,14 @@ function rToday(){
 }
 /* ---- library ---- */
 const tile=(c,l)=>`<button type="button" class="t${c.status?" off":""}" data-open="${esc(c.id)}"${c.status?"":` style="background:${col(R(c))}"`}><b>${esc(l)}</b><span>${c.status?dueTxt(c):Math.round(R(c)*100)+"% · "+dueTxt(c)}</span>${vs(c.id).length?"":"<span>Add text</span>"}</button>`;
+const welcome=()=>`<article class="q wel"><h2>Welcome</h2><ol><li>Paste any verse, passage, chapter or whole book from the translation you use.</li><li>Learn it with first-letter hints, then recite it aloud or type it to get a grade.</li><li>Come back when a passage is due. The better you know it, the longer the wait.</li></ol><a href="#add"><button type="button" class="pri">Add your first passage</button></a><small>${Account.on?`Used this before? <a href="#account">Sign in</a> to bring your library here.`:"Your library is private and saved on this device. Have a backup? Load it at the bottom of Progress."}</small></article>`;
 function rLib(){
+  const none=loaded&&!all().length;$("lvl").innerHTML=loaded&&!none?lvl(stats()):"";$("wel").innerHTML=none?welcome():"";$("libtools").hidden=none;document.querySelector("#library .lg").hidden=none;if(none){$("books").innerHTML="";return}
   if(!loaded){$("books").innerHTML=`<div class="empty">Loading…</div>`;return}
   const f=$("find").value.trim().toLowerCase(),it=all().filter(c=>!f||(nm(c)+" "+c.book).toLowerCase().includes(f));
   if(!it.length){$("books").innerHTML=`<div class="empty">${f?"Nothing matches that.":"Your library is empty. Add your first passage."}</div>`;return}
+  if($("sort").value==="due"){const t=now(),g=[["Due now",c=>active(c)&&due(c)<=t],["Coming up",c=>active(c)&&due(c)>t],["Still learning",c=>c.status==="learning"],["Paused",c=>c.status==="paused"]];
+    $("books").innerHTML=g.map(([h,fn],i)=>{const a=it.filter(fn).sort((a,b)=>i===1?(due(a)<due(b)?-1:1):R(a)-R(b)||pos(a)-pos(b));return a.length?`<section><div class="row sp"><h2>${h}</h2><span class="mute sm">${plural(a.length,"passage")}</span></div><div class="tiles">${a.map(c=>tile(c,nm(c))).join("")}</div></section>`:""}).join("");return}
   if($("sort").value==="weak"){$("books").innerHTML=`<div class="tiles" style="margin:0">${it.sort((a,b)=>!!a.status-!!b.status||R(a)-R(b)).map(c=>tile(c,nm(c))).join("")}</div>`;return}
   const by={};it.filter(c=>c.coll==="chapters").sort((a,b)=>pos(a)-pos(b)).forEach(c=>(by[c.book]=by[c.book]||[]).push(c));
   const v=it.filter(c=>c.coll==="verses").sort((a,b)=>pos(a)-pos(b)),avg=a=>{const x=a.filter(active);return x.length?Math.round(x.reduce((s,c)=>s+R(c),0)/x.length*100)+"% average":""};
@@ -139,7 +145,7 @@ function editText(c){
 /* ---- passage ---- */
 const toks=v=>String(v).replace(/[—–]/g," $& ").split(/\s+/).filter(Boolean),key=w=>(w.match(/[\p{L}\p{N}]/u)||[""])[0].normalize("NFD")[0]?.toLowerCase()||"";
 const fl=v=>toks(v).map(w=>{const m=w.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}])?.*?([^\p{L}\p{N}]*)$/u);return m[2]?m[1]+m[2]+m[3]:w}).join(" ").replace(/ ([—–])/g,"\u2060$1");
-function open(id){cameFrom=location.hash.startsWith("#p-")?cameFrom:location.hash.slice(1)||"today";if(cameFrom==="add")cameFrom="library";go("p-"+id)}
+function open(id){cameFrom=location.hash.startsWith("#p-")?cameFrom:location.hash.slice(1)||HOME;if(cameFrom==="add")cameFrom="library";go("p-"+id)}
 function rPass(){
   const c=get(cur);if(!c){if(loaded)$("phead").innerHTML=`<div class="empty">This passage isn't in your library.</div>`;return}
   const L=c.status==="learning",tx=vs(c.id);
@@ -255,13 +261,14 @@ function rProg(){
 /* ---- routing ---- */
 const go=h=>{if(location.hash==="#"+h)route();else location.hash=h};
 function route(){
-  const h=location.hash.slice(1),p=h.startsWith("p-"),v=p?"passage":["today","library","add","progress","account"].includes(h)?h:"today",id=p?h.slice(2):null;
+  if(location.hash.startsWith("#join-")){Friends.invite(location.hash.slice(6));history.replaceState(null,"","#friends")}
+  const h=location.hash.slice(1),p=h.startsWith("p-"),v=p?"passage":[...(TODAY_TAB?["today"]:[]),"library","add","progress","friends","account"].includes(h)?h:HOME,id=p?h.slice(2):null;
   if(id!==cur||!p){closeRec();chk=null;test=null;$("tp").hidden=true;$("tres").hidden=true;shown=new Set();full=0}cur=id;
-  for(const s of["today","library","add","passage","progress","account"])$(s).hidden=s!==v;
+  for(const s of["today","library","add","passage","progress","friends","account"])$(s).hidden=s!==v;
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+(p?cameFrom:v)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
-  render();scrollTo(0,0);
+  render();scrollTo(0,0);if(v==="friends")Friends.load();
 }
-function render(){if(!$("today").hidden)rToday();if(!$("library").hidden)rLib();if(!$("progress").hidden)rProg();if(!$("account").hidden)rAcct();if(!$("passage").hidden&&!test)rPass()}
+function render(){if(!$("today").hidden)rToday();if(!$("library").hidden)rLib();if(!$("progress").hidden)rProg();if(!$("friends").hidden)rFriends();if(!$("account").hidden)rAcct();if(!$("passage").hidden&&!test)rPass()}
 
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset,c=cur&&get(cur);

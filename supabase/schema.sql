@@ -1,4 +1,4 @@
--- Scripture memory: accounts and syncing.
+-- Scripture memory: accounts, syncing and friend groups.
 -- Paste all of this into Supabase > SQL Editor and run it once. Running it again is safe.
 
 create table if not exists public.items (
@@ -53,13 +53,117 @@ begin
   return result;
 end $$;
 
--- Lets people delete their own account. Their rows go with it.
-create or replace function public.delete_account()
+-- ---- Friend groups ----
+-- Nobody can read or write these tables directly. The functions below are the only way in,
+-- and they never reveal an email address or a passage.
+create table if not exists public.groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 1 and 40),
+  code text not null unique default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)),
+  owner uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.group_members (
+  group_id uuid not null references public.groups (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 30),
+  joined_at timestamptz not null default clock_timestamp(),
+  primary key (group_id, user_id)
+);
+create index if not exists group_members_user on public.group_members (user_id);
+create table if not exists public.scores (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  week date not null, points int not null, level int not null, streak int not null, verses int not null
+);
+alter table public.groups enable row level security;
+alter table public.group_members enable row level security;
+alter table public.scores enable row level security;
+revoke all on public.groups, public.group_members, public.scores from anon, authenticated;
+
+create or replace function public.create_group(group_name text, my_name text)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := auth.uid(); g uuid;
+begin
+  if me is null then raise exception 'sign in first'; end if;
+  if (select count(*) from public.group_members where user_id = me) >= 10 then raise exception 'too many groups'; end if;
+  insert into public.groups (name, owner) values (trim(group_name), me) returning id into g;
+  insert into public.group_members (group_id, user_id, name) values (g, me, trim(my_name));
+end $$;
+
+create or replace function public.join_group(invite text, my_name text)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := auth.uid(); g uuid;
+begin
+  if me is null then raise exception 'sign in first'; end if;
+  select id into g from public.groups where code = upper(trim(invite)) for update;
+  if g is null then raise exception 'no such code'; end if;
+  if not exists (select 1 from public.group_members where group_id = g and user_id = me) then
+    if (select count(*) from public.group_members where user_id = me) >= 10 then raise exception 'too many groups'; end if;
+    if (select count(*) from public.group_members where group_id = g) >= 50 then raise exception 'group is full'; end if;
+  end if;
+  insert into public.group_members (group_id, user_id, name) values (g, me, trim(my_name))
+    on conflict (group_id, user_id) do update set name = excluded.name;
+end $$;
+
+create or replace function public.leave_group(gid uuid)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'sign in first'; end if;
+  delete from public.group_members where group_id = gid and user_id = me;
+  if not found then return; end if;
+  update public.groups set owner = (select user_id from public.group_members where group_id = gid order by joined_at limit 1)
+    where id = gid and (owner = me or owner is null);
+  delete from public.groups where id = gid and not exists (select 1 from public.group_members where group_id = gid);
+  delete from public.scores where user_id = me and not exists (select 1 from public.group_members where user_id = me);
+end $$;
+
+-- Removing someone also changes the invite code, so the old link stops working.
+create or replace function public.remove_member(gid uuid, who uuid)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 begin
+  if not exists (select 1 from public.groups where id = gid and owner = auth.uid()) or who = auth.uid() then raise exception 'not allowed'; end if;
+  delete from public.group_members where group_id = gid and user_id = who;
+  update public.groups set code = upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)) where id = gid;
+  delete from public.scores where user_id = who and not exists (select 1 from public.group_members where user_id = who);
+end $$;
+
+create or replace function public.set_score(score jsonb)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'sign in first'; end if;
+  if not exists (select 1 from public.group_members where user_id = me) then return; end if;
+  insert into public.scores (user_id, week, points, level, streak, verses)
+  values (me, (score->>'week')::date, least(greatest((score->>'points')::int, 0), 1000000), least(greatest((score->>'level')::int, 1), 1000),
+    least(greatest((score->>'streak')::int, 0), 20000), least(greatest((score->>'verses')::int, 0), 40000))
+  on conflict (user_id) do update set week = excluded.week, points = excluded.points, level = excluded.level, streak = excluded.streak, verses = excluded.verses;
+end $$;
+
+-- The groups I'm in, and how everyone in them is doing this week.
+create or replace function public.my_groups(this_week date)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'code', g.code, 'owner', coalesce(g.owner = auth.uid(), false), 'members',
+    (select jsonb_agg(jsonb_build_object('id', m.user_id, 'name', m.name, 'me', m.user_id = auth.uid(),
+        'points', case when s.week >= this_week then s.points else 0 end,
+        'level', coalesce(s.level, 1), 'streak', case when s.week >= this_week - 7 then s.streak else 0 end, 'verses', coalesce(s.verses, 0)))
+     from public.group_members m left join public.scores s on s.user_id = m.user_id where m.group_id = g.id)
+  ) order by mine.joined_at), '[]'::jsonb)
+  from public.group_members mine join public.groups g on g.id = mine.group_id
+  where mine.user_id = auth.uid();
+$$;
+
+-- Lets people delete their own account. Their rows go with it, and any group they ran passes on.
+create or replace function public.delete_account()
+returns void language plpgsql volatile security definer set search_path = '' as $$
+declare g uuid;
+begin
   if auth.uid() is null then raise exception 'sign in first'; end if;
+  for g in select group_id from public.group_members where user_id = auth.uid() loop perform public.leave_group(g); end loop;
   delete from auth.users where id = auth.uid();
 end $$;
 
-revoke execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account() from public, anon;
-grant  execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account() to authenticated;
+revoke execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
+  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.set_score(jsonb), public.my_groups(date) from public, anon;
+grant  execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
+  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.set_score(jsonb), public.my_groups(date) to authenticated;

@@ -6,15 +6,17 @@
 <link rel="stylesheet" href="styles.css">
 </head><body>
 
-<nav aria-label="Sections"><a href="#today">Today</a><a href="#library">Library</a><a href="#add">Add</a><a href="#progress">Progress</a><a href="#account" id="navacct" hidden>Account</a></nav>
+<nav aria-label="Sections"><a href="#library">Library</a><a href="#add">Add</a><a href="#progress">Progress</a><a href="#friends" id="navfr" hidden>Friends</a><a href="#account" id="navacct" hidden>Account</a></nav>
 
-<main id="today"><div class="top"><div class="wrap">
+<!-- Not linked for now. See TODAY_TAB in js/app.js. -->
+<main id="today" hidden><div class="top"><div class="wrap">
 <div class="row sp"><h1>Today's review</h1><label class="lim">Per day <select id="lim"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select></label></div>
 <p id="sum" class="mute">Loading your passages…</p><div class="lv" id="lvt"></div><div id="queue"></div></div></div>
 <div class="wrap"><section id="learn"></section><section id="soon"></section></div></main>
 
-<main id="library" hidden><div class="wrap"><h1>Library</h1>
-<div class="row"><input id="find" type="search" placeholder="Find a book or passage" aria-label="Find a book or passage" style="flex:1 1 200px"><select id="sort" aria-label="Sort"><option value="book">By book</option><option value="weak">Weakest first</option></select></div>
+<main id="library"><div class="wrap"><h1>Library</h1>
+<div class="lv" id="lvl"></div><div id="wel"></div>
+<div class="row" id="libtools"><input id="find" type="search" placeholder="Find a book or passage" aria-label="Find a book or passage" style="flex:1 1 200px"><select id="sort" aria-label="Sort"><option value="book">By book</option><option value="due">Due first</option><option value="weak">Weakest first</option></select></div>
 <div class="row lg sm mute"><span><i style="background:var(--s1)"></i>Under 40%</span><span><i style="background:var(--s2)"></i>40–69%</span><span><i style="background:var(--s3)"></i>70–84%</span><span><i style="background:var(--s4)"></i>85%+</span></div>
 <div id="books" style="display:grid;gap:26px"></div></div></main>
 
@@ -47,10 +49,11 @@
 <section style="display:grid;gap:12px"><h2>How grading and scheduling work</h2>
 <p>Two tests set your grade: reciting aloud and typing first letters. <b>Audio counts most.</b> It replaces a typing grade from the same day, typing never replaces it, and only audio can earn Easy. Chapters are graded by slips per 10 verses, and a skipped verse counts as 2 slips. Recite aloud finds the slips for you. Words the microphone may have misheard are listed but not counted.</p>
 <div class="gr"><div style="background:var(--s1)"><b>Again</b>Had to look, or lost a section</div><div style="background:var(--s2)"><b>Hard</b>More than 2 slips per 10 verses</div><div style="background:var(--s3)"><b>Good</b>Up to 2 slips per 10 verses</div><div style="background:var(--s4)"><b>Easy</b>Word-perfect, or 1 slip per 20 verses</div></div>
-<ul><li><b>Single verses</b> must be word-perfect. Any slip is Hard.</li><li><b>Gaps grow with success.</b> A good review stretches the gap to the next one, and a miss resets it to a day. The next review is set for when recall is estimated to reach about 90%.</li><li><b>Weakest first.</b> If more is due than your daily limit, the lowest strength goes first and the rest wait.</li><li><b>Strength is an estimate.</b> Every passage starts at 0% until your first graded recitation, then follows your grades and the time since your last review.</li><li><b>Passages you're still learning</b> stay off the schedule until you grade them for the first time.</li></ul></section>
+<ul><li><b>Single verses</b> must be word-perfect. Any slip is Hard.</li><li><b>Gaps grow with success.</b> A good review stretches the gap to the next one, and a miss resets it to a day. The next review is set for when recall is estimated to reach about 90%.</li><li><b>What to review.</b> Sort your library by Due first to see what's ready, weakest at the top.</li><li><b>Strength is an estimate.</b> Every passage starts at 0% until your first graded recitation, then follows your grades and the time since your last review.</li><li><b>Passages you're still learning</b> stay off the schedule until you grade them for the first time.</li></ul></section>
 <section style="display:grid;gap:8px"><h2>How points work</h2><p>Each graded review earns points for every verse in the passage: 1 for Again or Hard, 2 for Good, 3 for Easy. Reciting aloud earns half as much again. A passage earns points once a day, and changing its grade changes its points.</p><p><b>Sabbath rest:</b> you can miss one day in any seven without losing your streak.</p></section>
 <section style="display:grid;gap:10px;justify-items:start"><h2>Backup</h2><p class="mute" id="baktxt"></p><button type="button" id="backup">Copy backup</button>
 <label class="f" for="imp" style="width:100%;margin-top:10px">Load a backup<textarea id="imp" rows="3" placeholder="Paste a backup here"></textarea></label><button type="button" id="impb">Load backup</button></section></div></main>
+<main id="friends" hidden><div class="wrap" style="max-width:760px"><h1>Friends</h1><div id="frs" style="display:grid;gap:22px"></div></div></main>
 <main id="account" hidden><div class="wrap" style="max-width:640px"><h1>Account</h1><div id="acct" style="display:grid;gap:18px"></div></div></main>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button id="tundo" type="button">Undo</button></div>
 <script src="config.js"></script>
@@ -62,5 +65,6 @@
 <script src="js/store.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/account.js"></script>
+<script src="js/friends.js"></script>
 <script src="js/app.js"></script>
 </body></html>
