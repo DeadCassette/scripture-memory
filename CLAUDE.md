@@ -8,7 +8,8 @@ Offline-first Bible memory app: plain HTML, CSS and JavaScript, no framework and
 - `supabase/schema.sql` is the whole database. It must stay safe to run twice, and row level security must stay on. Group tables have no direct access at all: go through the functions, and never return emails or passages. After changing it, the owner has to rerun it by hand in Supabase, so the app must cope with the older version until then.
 
 Rules
-- Never commit Bible text (the ESV is copyrighted). Use made-up sentences in tests.
+- `public/bible/bsb/` is the public domain Berean Standard Bible New Testament (see its README). It is the only Bible text allowed in the repo. Never commit, store centrally or share the ESV or any other copyrighted text: Crossway only licenses the full text to organizations, its free API allows storing at most 500 verses or half a book, and its terms bar processing ESV text with AI. Use made-up sentences in tests.
+- `catalog.js` is the chapter picker on the Add screen. The BSB adds in one tap. For the ESV it links to ESV.org and people paste their own copy.
 - Never commit secret or service_role keys. Only the publishable key belongs in `public/config.js`.
 - Everything except signing in and groups must work offline.
 - The built-in microphone (`mic.js`) is optional and must never block the text box, because speech recognition is missing or broken in some browsers. People can always dictate into the box with their own voice-to-text. `checkSpeech` matches the words to verses, starting and stopping anywhere. Verses light up as words arrive, and the run finishes by itself after the last picked verse. Some tools (phone keyboards) send words live; others (Wispr Flow) paste them all at the end, so both must work.
@@ -16,7 +17,7 @@ Rules
 - Each verse stays fresh for 1, 3, 7, 14, then 30 days as it is word-perfect on 1 to 5+ different days (`health` in `app.js`). A slip resets it. Fading never removes points or progress.
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
-- Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
+- Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py`, `python3 tests/e2e/test_catalog.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
 
 - The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so changes collect on the `next` branch (free) and go to `main` together, once a day at most, when the owner says to push.
 

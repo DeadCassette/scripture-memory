@@ -72,15 +72,17 @@ const FRESH=[1,3,7,14,30],vmemo=new WeakMap();
 function health(c){ /* Map of verse -> {n: days right, last, due, left: 1 to 0} */
   const f=vfrom(c),n=nverses(c),t=now(),k=n+t+f,m=vmemo.get(c);if(m?.k===k)return m.h;
   const days={},last=(c.hist||[]).length-1;
-  (c.hist||[]).forEach((x,i)=>{if(x.g===2)return;const e=days[x.d]={ok:[],no:[]};for(let v=f;v<f+n;v++)(x.g>=3&&!(i===last&&c.miss?.[v])?e.ok:e.no).push(v)});
+  (c.hist||[]).forEach((x,i)=>{if(x.g===2)return;const e=days[x.d]={ok:[],no:[]};for(let v=f;v<f+n;v++)if(!gap(c,v))(x.g>=3&&!(i===last&&c.miss?.[v])?e.ok:e.no).push(v)});
   for(const x of c.prac||[]){const e=days[x.d]||{ok:[],no:[]},did=new Set([...x.ok,...x.no]);days[x.d]={ok:[...e.ok.filter(v=>!did.has(v)),...x.ok],no:[...e.no.filter(v=>!did.has(v)),...x.no]}}
   const h=new Map();for(const d of Object.keys(days).sort()){for(const v of days[d].no)h.delete(v);for(const v of days[d].ok)if(v>=f&&v<f+n)h.set(v,{n:(h.get(v)?.n||0)+1,last:d})}
   for(const o of h.values()){const g=FRESH[Math.min(o.n,5)-1];o.due=addD(o.last,g);o.left=Math.max(0,Math.min(1,1-diff(o.last,t)/g))}
   vmemo.set(c,{k,h});return h;
 }
+/* verses a translation leaves out are blank, and never count for or against anyone */
+const gap=(c,v)=>{const t=vs(c.id);return t.length>0&&!t[v-vfrom(c)]},nreal=c=>vs(c.id).filter(Boolean).length||nverses(c);
 const known=c=>new Set(health(c).keys());
 const stale=c=>[...health(c)].filter(([,o])=>o.left<=0).map(([v])=>v).sort((a,b)=>a-b);
-const vbar=c=>{const n=nverses(c),o=stale(c).length,k=health(c).size-o;return`<i style="width:${k/n*100}%"></i><i class="old" style="width:${o/n*100}%"></i>`};
+const vbar=c=>{const n=nreal(c),o=stale(c).length,k=health(c).size-o;return`<i style="width:${k/n*100}%"></i><i class="old" style="width:${o/n*100}%"></i>`};
 /* what each day earned: a graded review, or a point per word-perfect verse on days without one */
 const log=c=>{const g=new Set((c.hist||[]).map(x=>x.d));return[...(c.hist||[]).map(x=>({d:x.d,p:pts(c,x),x})),...(c.prac||[]).filter(x=>!g.has(x.d)&&x.ok.length+x.no.length).map(x=>({d:x.d,p:x.ok.length}))]};
 const need=l=>50*l*(l-1); /* points needed to reach level l */
@@ -116,8 +118,8 @@ function rToday(){
   $("soon").innerHTML=next.length?`<h2>Coming up</h2>${next.map(c=>li(c,fmt(due(c)))).join("")}`:"";
 }
 /* ---- library ---- */
-const tile=(c,l)=>`<button type="button" class="t${c.status?" off":""}" data-open="${esc(c.id)}"${c.status?"":` style="background:${col(R(c))}"`}><b>${esc(l)}</b><span>${c.status?dueTxt(c):!c.last&&known(c).size?"not graded yet":Math.round(R(c)*100)+"% · "+dueTxt(c)}</span>${known(c).size&&known(c).size<nverses(c)?`<span>${known(c).size} of ${plural(nverses(c),"verse")}</span><i class="tb">${vbar(c)}</i>`:""}${stale(c).length?`<span>${stale(c).length} to refresh</span>`:""}${vs(c.id).length?"":"<span>Add text</span>"}</button>`;
-const welcome=()=>`<article class="q wel"><h2>Welcome</h2><ol><li>Paste any verse, passage, chapter or whole book from the translation you use.</li><li>Learn it with first-letter hints, then recite it aloud or type it to get a grade.</li><li>Come back when a passage is due. The better you know it, the longer the wait.</li></ol><a href="#add"><button type="button" class="pri">Add your first passage</button></a><small>${Account.on?`Used this before? <a href="#account">Sign in</a> to bring your library here.`:"Your library is private and saved on this device. Have a backup? Load it at the bottom of Progress."}</small></article>`;
+const tile=(c,l)=>`<button type="button" class="t${c.status?" off":""}" data-open="${esc(c.id)}"${c.status?"":` style="background:${col(R(c))}"`}><b>${esc(l)}</b><span>${c.status?dueTxt(c):!c.last&&known(c).size?"not graded yet":Math.round(R(c)*100)+"% · "+dueTxt(c)}</span>${known(c).size&&known(c).size<nreal(c)?`<span>${known(c).size} of ${plural(nreal(c),"verse")}</span><i class="tb">${vbar(c)}</i>`:""}${stale(c).length?`<span>${stale(c).length} to refresh</span>`:""}${vs(c.id).length?"":"<span>Add text</span>"}</button>`;
+const welcome=()=>`<article class="q wel"><h2>Welcome</h2><ol><li>Choose chapters from the New Testament, or paste any passage from the translation you use.</li><li>Learn it with first-letter hints, then recite it aloud or type it to get a grade.</li><li>Come back when a passage is due. The better you know it, the longer the wait.</li></ol><a href="#add"><button type="button" class="pri">Add your first passage</button></a><small>${Account.on?`Used this before? <a href="#account">Sign in</a> to bring your library here.`:"Your library is private and saved on this device. Have a backup? Load it at the bottom of Progress."}</small></article>`;
 function rLib(){
   const none=loaded&&!all().length;$("lvl").innerHTML=loaded&&!none?lvl(stats()):"";$("wel").innerHTML=none?welcome():"";$("libtools").hidden=none;document.querySelector("#library .lg").hidden=none;if(none){$("books").innerHTML="";return}
   if(!loaded){$("books").innerHTML=`<div class="empty">Loading…</div>`;return}
@@ -147,21 +149,13 @@ function rPrev(){
 }
 async function save(e){
   e.preventDefault();if(!parsed)return;if(!db||!loaded){toast("Not connected yet. Try again in a moment.");return}
-  const ps=parsed,st=$("st").value;let ord=Math.max(0,...all().map(c=>c.order||0)),ok=0,last=null;$("save").disabled=true;
-  try{for(const p of ps){
-    const ex=same(p),single=!p.whole&&p.from===p.to,coll=ex?ex.coll:single?"verses":"chapters";
-    const id=ex?ex.id:(p.book+"-"+p.ch+(p.whole?"":"-"+p.from+(single?"":"-"+p.to))).toLowerCase().replace(/[^a-z0-9]+/g,"-");
-    const tx={verses:p.verses,from:p.from,saved:now()};
-    if(!ex){const c={book:p.book,ch:p.ch,order:++ord,r0:0,last:null,s:null,ease:2.3,reps:0,lapses:0,hist:[],created:now()};
-      if(!p.whole){c.from=p.from;c.to=p.to}if(single)c.ref=pnm(p);if(st==="learning")c.status="learning";
-      await db.doc(coll+"/"+id).set(c);D[coll][id]={...c,id,coll}}
-    await db.doc("texts/"+id).set(tx);T[id]=tx;ok++;last=id}
-    $("paste").value="";$("ref").value="";rPrev();
-    toast(ps.length===1?`Saved ${pnm(ps[0])}.`:`Saved ${ps.length} passages.`);if(ps.length===1)open(last);else go("library")}
-  catch(x){rPrev();toast(ok?`Saved ${ok} of ${ps.length}. Try again for the rest.`:"Couldn't save. Check your connection and try again.")}
+  const ps=parsed,tr=esvWait&&ps.every(p=>p.book===esvWait.book)?"ESV":"";$("save").disabled=true;
+  try{const{ids}=await addPassages(ps,$("st").value,tr);esvWait=null;$("esvgo").hidden=true;$("paste").value="";$("ref").value="";rPrev();
+    toast(ps.length===1?`Saved ${pnm(ps[0])}.`:`Saved ${ps.length} passages.`);if(ps.length===1)open(ids[0]);else go("library")}
+  catch(x){rPrev();const ok=x.ids?.length;toast(ok?`Saved ${ok} of ${ps.length}. Try again for the rest.`:"Couldn't save. Check your connection and try again.")}
 }
 function editText(c){
-  $("ref").value=nm(c).replace("–","-");$("paste").value=vs(c.id).map((v,i)=>v?(vfrom(c)+i)+" "+v:"").filter(Boolean).join("\n");go("add");rPrev();$("paste").focus();
+  $("ref").value=nm(c).replace("–","-");$("paste").value=vs(c.id).map((v,i)=>v?(vfrom(c)+i)+" "+v:"").filter(Boolean).join("\n");esvWait=null;$("esvgo").hidden=true;go("add");rPrev();$("paste").focus();
 }
 /* ---- passage ---- */
 const toks=v=>String(v).replace(/[—–]/g," $& ").split(/\s+/).filter(Boolean),key=w=>(w.match(/[\p{L}\p{N}]/u)||[""])[0].normalize("NFD")[0]?.toLowerCase()||"";
@@ -170,7 +164,7 @@ function open(id){cameFrom=location.hash.startsWith("#p-")?cameFrom:location.has
 function rPass(){
   const c=get(cur);if(!c){if(loaded)$("phead").innerHTML=`<div class="empty">This passage isn't in your library.</div>`;return}
   const L=c.status==="learning",tx=vs(c.id);
-  $("phead").innerHTML=`<div class="row sp"><h1>${esc(nm(c))}</h1>${c.status?`<span class="pct" style="background:#6b5c63">${L?"Learning":"Paused"}</span>`:pct(c)}</div><p class="sm mute">${[lastTxt(c),c.last&&BY[c.by],c.status?"":dueTxt(c),c.s?plural(c.s,"day")+" gap":"",plural(c.reps||0,"review")].filter(Boolean).join(" · ")}</p>${known(c).size?`<div class="lv"><div class="xpb">${vbar(c)}</div><span class="sm">${known(c).size} of ${plural(nverses(c),"verse")} word-perfect. ${stale(c).length?`${stale(c).length===1?"1 needs":stale(c).length+" need"} a refresh.`:`Next refresh ${fmt([...health(c).values()].reduce((m,o)=>o.due<m?o.due:m,"9999-12-31"))}.`}</span></div>`:""}${(c.hist||[]).length?`<div class="hist sm mute" aria-label="Grade history">${c.hist.slice(-30).map(h=>`<i title="${esc(fmt(h.d))}: ${GN[h.g]||""}" style="background:${GC[h.g]||"#999"}"></i>`).join("")}</div>`:""}`;
+  $("phead").innerHTML=`<div class="row sp"><h1>${esc(nm(c))}</h1>${c.status?`<span class="pct" style="background:#6b5c63">${L?"Learning":"Paused"}</span>`:pct(c)}</div><p class="sm mute">${T[cur]?.tr==="ESV"?`<a href="https://www.esv.org" target="_blank" rel="noopener">ESV</a> · `:T[cur]?.tr==="BSB"?`<abbr title="Berean Standard Bible">BSB</abbr> · `:""}${[lastTxt(c),c.last&&BY[c.by],c.status?"":dueTxt(c),c.s?plural(c.s,"day")+" gap":"",plural(c.reps||0,"review")].filter(Boolean).join(" · ")}</p>${known(c).size?`<div class="lv"><div class="xpb">${vbar(c)}</div><span class="sm">${known(c).size} of ${plural(nreal(c),"verse")} word-perfect. ${stale(c).length?`${stale(c).length===1?"1 needs":stale(c).length+" need"} a refresh.`:`Next refresh ${fmt([...health(c).values()].reduce((m,o)=>o.due<m?o.due:m,"9999-12-31"))}.`}</span></div>`:""}${(c.hist||[]).length?`<div class="hist sm mute" aria-label="Grade history">${c.hist.slice(-30).map(h=>`<i title="${esc(fmt(h.d))}: ${GN[h.g]||""}" style="background:${GC[h.g]||"#999"}"></i>`).join("")}</div>`:""}`;
   const weak=Object.keys(c.miss||{}).length;
   $("pctl").innerHTML=!tx.length?`<div class="empty" style="flex:1 1 100%;display:grid;gap:12px;justify-items:start">Paste the text once to turn on hints and the typing test.<button type="button" class="pri" data-a="edit">Add text</button></div>`
     :test?"":rec?pickBar(c):pickBar(c)+`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${stale(c).length?`<button type="button" data-a="stale">Refresh ${plural(stale(c).length,"verse")}</button>`:""}${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
@@ -331,7 +325,7 @@ function rProg(){
   $("figs").innerHTML+=fig(all().reduce((s,c)=>s+known(c).size,0),"verses word-perfect")+fig(all().reduce((s,c)=>s+stale(c).length,0),"verses to refresh")+fig(S.verses,"verses graded Good or better")+fig(S.week,"points in the last 7 days")+fig(S.reviews,"reviews")+fig(S.best,"best streak in days");
   const card=l=>l.map(([t,d,g])=>`<div class="${g?"got":""}"><b>${t}</b>${esc(d)}${g?" · Earned":""}</div>`).join("");
   const seen=all().filter(c=>known(c).size||c.prac?.length||c.hist?.length).map(c=>({c,k:known(c).size,d:log(c).reduce((m,x)=>x.d>m?x.d:m,"")})).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:pos(a.c)-pos(b.c));
-  $("byp").innerHTML=seen.length?seen.map(({c,k,d})=>`<button type="button" class="li pr" data-open="${esc(c.id)}"><span class="row sp"><b>${esc(nm(c))}</b><span class="sm mute">${k} of ${plural(nverses(c),"verse")}${stale(c).length?`, ${stale(c).length} to refresh`:""}${d?" · "+(d===now()?"today":fmt(d)):""}</span></span><span class="xpb">${vbar(c)}</span></button>`).join(""):`<p class="mute">Type or recite even one verse and it will show up here.</p>`;
+  $("byp").innerHTML=seen.length?seen.map(({c,k,d})=>`<button type="button" class="li pr" data-open="${esc(c.id)}"><span class="row sp"><b>${esc(nm(c))}</b><span class="sm mute">${k} of ${plural(nreal(c),"verse")}${stale(c).length?`, ${stale(c).length} to refresh`:""}${d?" · "+(d===now()?"today":fmt(d)):""}</span></span><span class="xpb">${vbar(c)}</span></button>`).join(""):`<p class="mute">Type or recite even one verse and it will show up here.</p>`;
   $("arm").innerHTML=card([["Belt of truth","Earn an Easy grade by reciting aloud",S.clean],["Breastplate of righteousness","Keep a 7-day streak",S.best>=7],["Shoes of readiness","Do 10 audio reviews",S.audio>=10],["Shield of faith","Bring a passage back from Hard or Again to Good",S.back],["Helmet of salvation","Know 100 verses at Good or better",S.verses>=100],["Sword of the Spirit",S.books.length?S.books.join(", "):"Know every chapter of a book",S.books.length>0]]);
   $("bdg").innerHTML=card([["Manna","Review 3 days in a row (Exodus 16:4)",S.best>=3],["Not a word fell","Earn Easy on 20 verses or more (1 Samuel 3:19)",S.big],["Berean","Review on 30 different days (Acts 17:11)",S.days>=30],["Forty days","Keep a 40-day streak (Exodus 24:18)",S.best>=40],["From the housetops","Do 50 audio reviews (Matthew 10:27)",S.audio>=50],["Stored in the heart","Know 500 verses at Good or better (Psalm 119:11)",S.verses>=500]]);
   $("road").innerHTML=RANKS.map(([n,t,r],i)=>`<li class="${i<S.level?"":"no"}"><b>${n}</b> ${esc(t)} <span class="sm mute">(${r}) · ${need(i+1)} points</span></li>`).join("");
@@ -348,7 +342,7 @@ function route(){
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+(p?cameFrom:v)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   render();scrollTo(0,0);if(v==="friends")Friends.load();
 }
-function render(){if(!$("today").hidden)rToday();if(!$("library").hidden)rLib();if(!$("progress").hidden)rProg();if(!$("friends").hidden)rFriends();if(!$("account").hidden)rAcct();if(!$("passage").hidden&&!test)rPass()}
+function render(){if(!$("today").hidden)rToday();if(!$("library").hidden)rLib();if(!$("progress").hidden)rProg();if(!$("add").hidden)rCat();if(!$("friends").hidden)rFriends();if(!$("account").hidden)rAcct();if(!$("passage").hidden&&!test)rPass()}
 
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset,c=cur&&get(cur);
@@ -386,7 +380,7 @@ $("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg")
 $("back").addEventListener("click",()=>go(cameFrom));
 $("find").addEventListener("input",rLib);$("sort").addEventListener("change",rLib);
 $("paste").addEventListener("input",rPrev);$("ref").addEventListener("input",rPrev);$("form").addEventListener("submit",save);
-$("clear").addEventListener("click",()=>{$("paste").value="";$("ref").value="";rPrev()});
+$("clear").addEventListener("click",()=>{esvWait=null;$("esvgo").hidden=true;$("paste").value="";$("ref").value="";rPrev()});
 $("lim").addEventListener("change",async e=>{const o=lim;lim=+e.target.value;rToday();try{await db.doc("settings/main").set({perDay:lim})}catch(x){lim=o;rToday();toast("Couldn't save your daily number.")}});
 $("tundo").addEventListener("click",async()=>{const u=undo;undo=null;$("toast").hidden=true;try{await u?.()}catch(e){toast("Couldn't undo. Check your connection.")}});
 $("backup").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(JSON.stringify({app:"scripture-memory",saved:now(),chapters:D.chapters,verses:D.verses,texts:T,settings:{perDay:lim}}));toast("Backup copied.")}catch(e){toast("Your browser blocked copying. Try again.")}});
