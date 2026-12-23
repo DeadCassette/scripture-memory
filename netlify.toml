@@ -1,0 +1,8 @@
+[build]
+  command = "node scripts/stamp.mjs"
+  publish = "public"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

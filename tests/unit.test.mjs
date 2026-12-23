@@ -1,0 +1,16 @@
+import test from"node:test";import assert from"node:assert/strict";import{readFileSync}from"node:fs";import vm from"node:vm";
+const read=f=>readFileSync(new URL("../public/js/"+f,import.meta.url),"utf8");
+const app=read("app.js"),bit=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
+const ctx=vm.createContext({document:{getElementById(){}},console});
+vm.runInContext(read("books.js")+read("parse.js")+read("check.js")+read("sync.js")+bit("const toks=",",key=")+";globalThis.X={parsePaste,checkSpeech,mergeDoc,sameDoc,toks}",ctx);
+const{parsePaste,checkSpeech,mergeDoc,toks}=ctx.X;
+const V=["The old miller walked down to the river, carrying two sacks of grain.","And Melchizedek, who lived beside the road, greeted him with a cheerful song.","It was 430 years since the bridge had fallen, and no one remembered why.","But the promise of the builders was never broken, for they had sworn it.","So the town rejoiced together until the evening bells rang."].map((t,i)=>({v:i+1,t}));
+const said=V.map(x=>x.t.toLowerCase().replace(/[.,]/g,""));const slips=s=>checkSpeech(V,s,toks).slips.filter(x=>x.count).reduce((a,x)=>a+x.w,0);
+test("a whole chapter is split into verses",()=>{const r=parsePaste("Jude\n"+Array.from({length:25},(_,i)=>`${i+1} A made up line here.`).join(" "),"");assert.equal(r.pas.length,1);assert.equal(r.pas[0].verses.length,25);assert.equal(r.pas[0].book,"Jude")});
+test("a list of single verses is split up",()=>{const r=parsePaste("John 3:16 One line.\nRomans 8:28 Another line.","");assert.deepEqual([...r.pas].map(p=>`${p.book} ${p.ch}:${p.from}`),["John 3:16","Romans 8:28"])});
+test("a perfect recitation has no slips",()=>assert.equal(slips(said.join(" ")),0));
+test("spoken numbers, sound-alikes, garbled names and restarts are forgiven",()=>{assert.equal(slips(said.join(" ").replace("430","four hundred and thirty")),0);assert.equal(slips(said.join(" ").replace("to the river","too the river")),0);assert.equal(slips(said.join(" ").replace("melchizedek","milk is a deck")),0);assert.equal(slips(said.join(" ").replace("but the promise","but the promise but the promise")),0)});
+test("real mistakes count",()=>{assert.equal(slips(said.join(" ").replace("old ","")),1);assert.equal(slips(said.join(" ").replace("cheerful song","song cheerful")),1);assert.equal(slips(said.join(" ").replace("never broken","never unbroken")),1);assert.equal(slips(said.filter((_,i)=>i!==2).join(" ")),2)});
+test("stopping early is noticed",()=>assert.equal(checkSpeech(V,said.slice(0,3).join(" "),toks).stop,3));
+test("merging keeps every review day and the newest state",()=>{const m=mergeDoc("chapters/a",{last:"2030-01-01",by:"type",s:4,hist:[{d:"2030-01-01",g:3}]},{last:"2030-01-02",by:"audio",s:9,hist:[{d:"2029-12-30",g:2},{d:"2030-01-02",g:4}]},false);assert.equal(m.s,9);assert.equal(m.hist.map(h=>h.d).join(),"2029-12-30,2030-01-01,2030-01-02")});
+test("on the same day, audio beats typing",()=>assert.equal(mergeDoc("chapters/a",{last:"2030-01-01",by:"type",s:4,hist:[{d:"2030-01-01",g:3,by:"type"}]},{last:"2030-01-01",by:"audio",s:7,hist:[{d:"2030-01-01",g:4,by:"audio"}]},false).by,"audio"));

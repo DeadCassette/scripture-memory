@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scripture memory</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-title" content="Scripture"><meta name="theme-color" content="#5b1a2e"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="styles.css">
+</head><body>
+
+<nav aria-label="Sections"><a href="#today">Today</a><a href="#library">Library</a><a href="#add">Add</a><a href="#progress">Progress</a><a href="#account" id="navacct" hidden>Account</a></nav>
+
+<main id="today"><div class="top"><div class="wrap">
+<div class="row sp"><h1>Today's review</h1><label class="lim">Per day <select id="lim"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select></label></div>
+<p id="sum" class="mute">Loading your passages…</p><div class="lv" id="lvt"></div><div id="queue"></div></div></div>
+<div class="wrap"><section id="learn"></section><section id="soon"></section></div></main>
+
+<main id="library" hidden><div class="wrap"><h1>Library</h1>
+<div class="row"><input id="find" type="search" placeholder="Find a book or passage" aria-label="Find a book or passage" style="flex:1 1 200px"><select id="sort" aria-label="Sort"><option value="book">By book</option><option value="weak">Weakest first</option></select></div>
+<div class="row lg sm mute"><span><i style="background:var(--s1)"></i>Under 40%</span><span><i style="background:var(--s2)"></i>40–69%</span><span><i style="background:var(--s3)"></i>70–84%</span><span><i style="background:var(--s4)"></i>85%+</span></div>
+<div id="books" style="display:grid;gap:26px"></div></div></main>
+
+<main id="add" hidden><div class="wrap" style="max-width:760px"><div><h1>Add Scripture</h1>
+<p class="mute" style="margin-top:8px">Paste a chapter, a passage, one verse, a whole book, or a list of verses. Keep the verse numbers in. Headings and footnotes are taken out for you.</p></div>
+<form id="form" style="display:grid;gap:16px">
+<label class="f" for="paste">Text<textarea id="paste" rows="9" placeholder="Paste here, with the reference on the first line if you have it"></textarea></label>
+<label class="f" for="ref">Reference<input id="ref" autocomplete="off" placeholder="e.g. Jude, Romans 8, Psalm 23:1-4"><span id="refmsg" class="sm mute" style="font-weight:400">Only needed if it isn't in the text you pasted.</span></label>
+<div class="row"><label class="f" for="st">Where are you with it?<select id="st"><option value="learning">Still learning it</option><option value="review">Memorized, ready to be graded</option></select></label></div>
+<div id="prev" aria-live="polite"></div>
+<div class="row"><button class="pri" id="save" disabled>Add to library</button><button type="button" id="clear">Clear</button></div></form></div></main>
+
+<main id="passage" hidden><div class="wrap">
+<button class="back" id="back" type="button">← Back</button>
+<div id="phead" style="display:grid;gap:10px"></div>
+<div id="tp" hidden><div class="row sp sm"><span id="tpos"></span><span id="tmiss"></span></div><div id="tw"></div>
+<input id="ti" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Type the first letter of the next word" placeholder="Type first letters">
+<div class="row" id="tbtn"><button type="button" data-a="reveal">Reveal word</button><button type="button" data-a="endtest">End test</button></div></div>
+<div id="rp" hidden><div class="row sp sm"><b id="rst" role="status"></b><span id="rn" class="mute"></span></div>
+<textarea id="rt" rows="4" aria-label="Your recitation" placeholder="Your words appear here" spellcheck="false"></textarea><p id="rlive" class="mute sm"></p><p id="rmsg" class="warn sm" role="alert"></p>
+<div class="row"><button type="button" class="pri" id="rmic" data-a="mic">Start listening</button><button type="button" id="rchk" data-a="reccheck">Check it</button><button type="button" data-a="recclear">Clear</button><button type="button" data-a="recstop">Close</button></div></div>
+<div id="tres" hidden></div>
+<div class="row" id="pctl"></div><div class="vg" id="grid"></div>
+<div id="pgrade" style="display:grid;gap:8px"></div>
+<details class="more"><summary>Passage settings</summary><div id="pset" class="row"></div></details></div>
+<div id="vfull" hidden></div></main>
+
+<main id="progress" hidden><div class="wrap"><h1>Progress</h1><div class="lv" id="lvp"></div><div class="figs" id="figs"></div><section style="display:grid;gap:12px"><h2>The armor of God</h2><p class="sm mute">Six pieces to earn, from Ephesians 6:14-17.</p><div class="bdg" id="arm"></div><h2>Milestones</h2><div class="bdg" id="bdg"></div><details class="more"><summary>See the whole road</summary><p class="sm mute">Each level is someone who heard, spoke or treasured God’s word, in rough story order. It isn’t a ranking of them.</p><ol id="road" class="road"></ol></details></section>
+<section style="display:grid;gap:10px"><h2>Reviews due in the next two weeks</h2><p class="sm mute">Everything already overdue is counted on today's bar.</p><div class="bars" id="bars"></div></section>
+<section style="display:grid;gap:12px"><h2>How grading and scheduling work</h2>
+<p>Two tests set your grade: reciting aloud and typing first letters. <b>Audio counts most.</b> It replaces a typing grade from the same day, typing never replaces it, and only audio can earn Easy. Chapters are graded by slips per 10 verses, and a skipped verse counts as 2 slips. Recite aloud finds the slips for you. Words the microphone may have misheard are listed but not counted.</p>
+<div class="gr"><div style="background:var(--s1)"><b>Again</b>Had to look, or lost a section</div><div style="background:var(--s2)"><b>Hard</b>More than 2 slips per 10 verses</div><div style="background:var(--s3)"><b>Good</b>Up to 2 slips per 10 verses</div><div style="background:var(--s4)"><b>Easy</b>Word-perfect, or 1 slip per 20 verses</div></div>
+<ul><li><b>Single verses</b> must be word-perfect. Any slip is Hard.</li><li><b>Gaps grow with success.</b> A good review stretches the gap to the next one, and a miss resets it to a day. The next review is set for when recall is estimated to reach about 90%.</li><li><b>Weakest first.</b> If more is due than your daily limit, the lowest strength goes first and the rest wait.</li><li><b>Strength is an estimate.</b> Every passage starts at 0% until your first graded recitation, then follows your grades and the time since your last review.</li><li><b>Passages you're still learning</b> stay off the schedule until you grade them for the first time.</li></ul></section>
+<section style="display:grid;gap:8px"><h2>How points work</h2><p>Each graded review earns points for every verse in the passage: 1 for Again or Hard, 2 for Good, 3 for Easy. Reciting aloud earns half as much again. A passage earns points once a day, and changing its grade changes its points.</p><p><b>Sabbath rest:</b> you can miss one day in any seven without losing your streak.</p></section>
+<section style="display:grid;gap:10px;justify-items:start"><h2>Backup</h2><p class="mute" id="baktxt"></p><button type="button" id="backup">Copy backup</button>
+<label class="f" for="imp" style="width:100%;margin-top:10px">Load a backup<textarea id="imp" rows="3" placeholder="Paste a backup here"></textarea></label><button type="button" id="impb">Load backup</button></section></div></main>
+<main id="account" hidden><div class="wrap" style="max-width:640px"><h1>Account</h1><div id="acct" style="display:grid;gap:18px"></div></div></main>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="tundo" type="button">Undo</button></div>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/books.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/check.js"></script>
+<script src="js/speech.js"></script>
+<script src="js/store.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/account.js"></script>
+<script src="js/app.js"></script>
+</body></html>
