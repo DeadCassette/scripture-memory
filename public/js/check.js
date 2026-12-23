@@ -18,7 +18,7 @@ function checkSpeech(verses,said,split){
   const W=[];verses.forEach(({v,t},k)=>{let start=true;for(const w of split(t)){const n=nw(w);if(n){W.push({w,n,v,k,name:/^[^A-Za-z]*[A-Z]/.test(w)&&!start&&!COMMON.has(n.replace(/s$/,""))&&!COMMON.has(n)});start=false}if(/[.!?]["”’']*$/.test(w))start=true}});
   const S=split(said).map(w=>({w,n:nw(w)})).filter(x=>x.n&&!/^(u+[hm]+|e+r+m*|hm+|mm+)$/.test(x.n)).slice(0,9000);
   const N=W.length,M=S.length,h=w=>HOM[w]||w,wh=W.map(x=>h(x.n)),sh=S.map(x=>h(x.n)),memo=new Map();
-  if(!N||!M)return{slips:[],matched:0,spoken:M,stop:null,lost:false};
+  if(!N||!M)return{slips:[],first:0,heard:{},through:0,matched:0,spoken:M,stop:null,lost:false};
   const cost=(i,j)=>{const a=W[i].n,b=S[j].n;if(STOP.has(a)&&STOP.has(b))return 10;const k=a+" "+b;let c=memo.get(k);if(c==null){c=Math.abs(a.length-b.length)<4&&simr(a,b)>=.55?5:10;memo.set(k,c)}return c};
   const op=new Uint8Array((N+1)*(M+1)),rows=[];let best=0,bc=1e9;
   for(let i=0;i<=N;i++){const r=new Int32Array(M+1);
@@ -29,18 +29,19 @@ function checkSpeech(verses,said,split){
         if(digit(W[i-1].n))for(let k=1;k<7&&k<=j;k++)if(numv(S.slice(j-k,j).map(x=>x.n))===+W[i-1].n)t(p[j-k],10+k);
         if(digit(S[j-1].n))for(let k=1;k<7&&k<=i;k++)if(numv(W.slice(i-k,i).map(x=>x.n))===+S[j-1].n)t(rows[rows.length-k][j-1],20+k);
         if(o!==1)t(p[j-1]+cost(i-1,j-1),2)}
-      if(i)t(rows[rows.length-1][j]+6,3);if(j)t(r[j-1]+6,4);r[j]=c;op[i*(M+1)+j]=o}
+      if(i)t(rows[rows.length-1][j]+6,3);if(!j&&i&&W[i-1].k!==W[i]?.k&&i<N)t(3,7); /* may begin at the start of any verse */if(j)t(r[j-1]+6,4);r[j]=c;op[i*(M+1)+j]=o}
     rows.push(r);if(rows.length>7)rows.shift();if(r[M]<=bc){bc=r[M];best=i}}
   /* stopping early is not the same as slipping, unless it's inside the last verse */
   const lastK=verses.length-1;if(best===0||W[best-1].k===lastK)best=N;
   else{let j=M,n=0;while(j&&op[best*(M+1)+j]===4){j--;n++}if(n>5)best=N}
   let i=best,j=M,ev=[];
-  while(i||j){const o=op[i*(M+1)+j];if(o===3)ev.push({a:--i,b:-1,bj:j});else if(o===4)ev.push({a:-1,b:--j,at:i,bj:j});else if(o===2)ev.push({a:--i,b:--j,bj:j});
-    else{const da=o===6?2:o>20?o-20:1,dv=o===5?2:o>10&&o<20?o-10:1;for(let k=0;k<da;k++)ev.push({a:--i,ok:true});j-=dv}}
+  while(i||j){const o=op[i*(M+1)+j];if(o===7)break;if(o===3)ev.push({a:--i,b:-1,bj:j});else if(o===4)ev.push({a:-1,b:--j,at:i,bj:j});else if(o===2)ev.push({a:--i,b:--j,bj:j});
+    else{const da=o===6?2:o>20?o-20:1,dv=o===5?2:o>10&&o<20?o-10:1;for(let k=0;k<da;k++)ev.push({a:--i,ok:true,b0:k===da-1?j-dv:j,b1:j});j-=dv}}
+  const first=W[Math.min(i,N-1)].k;
   ev.reverse();
   const hit={},tot={};let matched=0;for(const e of ev)if(e.a>=0){const k=W[e.a].k;tot[k]=(tot[k]||0)+1;if(e.ok){hit[k]=(hit[k]||0)+1;matched++}}
   const upto=W[best-1].k,gone=k=>tot[k]>=4&&(hit[k]||0)/tot[k]<.25;
-  let run=0,lost=false;for(let k=0;k<=upto;k++){run=gone(k)?run+1:0;if(run>=3)lost=true}
+  let run=0,lost=false;for(let k=first;k<=upto;k++){run=gone(k)?run+1:0;if(run>=3)lost=true}
   const slips=[];let g=null,okSince=0,seen=false;
   const close=()=>{if(!g)return;const A=g.A,B=g.B;const x=g;g=null;
     if(!A.length){const b=B.map(q=>S[q].n).join(" "),n=B.length,f=B[0];
@@ -65,7 +66,9 @@ function checkSpeech(verses,said,split){
       p.A=[...p.A,...mid,...s.A];p.bE=s.bE;p.B=Array.from({length:p.bE-p.bS},(_,q)=>p.bS+q);p.w=Math.max(p.A.length,p.B.length)>5?2:1}
     else out.push(s)}
   const T=(a,b)=>W.slice(Math.max(0,a),b).map(x=>x.w).join(" ");
-  return{matched,spoken:M,lost,stop:upto<lastK?verses[upto].v:null,cut:best<N&&W[best].k===upto,through:upto+1,
+  /* which words were heard for which verse */
+  const heard={};let hk=first;for(const e of ev){if(e.a>=0)hk=W[e.a].k;const h=heard[hk]=heard[hk]||[];if(e.ok)for(let q=e.b0;q<e.b1;q++)h.push(S[q].w);else if(e.b>=0)h.push(S[e.b].w)}
+  return{matched,spoken:M,lost,first,heard:Object.fromEntries(Object.entries(heard).map(([k,x])=>[verses[k].v,x.join(" ")])),stop:upto<lastK?verses[upto].v:null,cut:best<N&&W[best].k===upto,through:upto+1,
     slips:out.map(s=>{const v=verses[s.k].v;if(s.skip)return{v,skip:true,count:true,w:2};const f=s.A.length?s.A[0]:s.at,t=s.A.length?s.A[s.A.length-1]+1:s.at;let lo=f,hi=t;while(lo>0&&f-lo<4&&W[lo-1].k===s.k)lo--;while(hi<N&&hi-t<4&&W[hi].k===s.k)hi++;
       return{v,pre:T(lo,f),text:T(f,t),post:T(t,hi),said:s.B.map(q=>S[q].w).join(" "),maybe:s.maybe,count:s.count,w:s.w}})};
 }

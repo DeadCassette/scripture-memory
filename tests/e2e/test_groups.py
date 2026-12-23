@@ -22,7 +22,6 @@ try:
         if n:
             g.evaluate('location.hash="add"');g.fill('#paste','Jude\n'+' '.join(f'{i+1} {line}' for i in range(n)));g.select_option('#st','review');g.click('#save');g.wait_for_timeout(150)
             g.click('[data-a=rec]:visible')
-            if g.is_visible('#rmic') and not g.is_visible('#rchk'): g.click('#rmic');g.wait_for_timeout(50)
             g.fill('#rt',' '.join([line]*n));g.click('#rchk');g.click('#tres [data-g]');g.wait_for_timeout(1700)
         return g
     fr=lambda g:(g.evaluate('location.hash="library"'),g.wait_for_timeout(50),g.evaluate('location.hash="friends"'),g.wait_for_timeout(500),g.inner_text('#frs'))[4]

@@ -10,11 +10,12 @@ Offline-first Bible memory app: plain HTML, CSS and JavaScript, no framework and
 Rules
 - Never commit Bible text (the ESV is copyrighted). Use made-up sentences in tests.
 - Never commit secret or service_role keys. Only the publishable key belongs in `public/config.js`.
-- Everything except signing in and speech recognition must work offline.
+- Everything except signing in and groups must work offline.
+- There is no built-in microphone, on purpose. People dictate into the text box with their own voice-to-text, and `checkSpeech` matches the words to verses, starting and stopping anywhere.
 - Points and streaks are worked out from each passage's `hist` (graded reviews) and `prac` (verses practiced each day), never stored, so undo and syncing stay right.
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
-- Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
+- Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
 
 - The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so group changes together.
 

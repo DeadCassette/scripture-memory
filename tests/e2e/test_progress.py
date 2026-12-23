@@ -24,14 +24,31 @@ try:
     t=g.inner_text('#progress');ok('progress lists the passage','Jude 1' in g.inner_text('#byp') and '3 of 25 verses' in t and '3\npoints in the last 7 days' in t and '1\nday streak' in t,t[:600]);g.screenshot(path='/tmp/pg2.png')
     go('library');ok('library shows it','3 of 25 verses' in g.inner_text('#books'),g.inner_text('#books'));g.screenshot(path='/tmp/pg3.png')
     go('p-jude-1');g.click('[data-a=rec]:visible');
-    if g.is_visible('#rmic') and not g.is_visible('#rchk'): g.click('#rmic');g.wait_for_timeout(50)
     g.fill('#rt',' '.join([line]*6+['Oh what a day']));g.click('#rchk');g.wait_for_timeout(100)
-    ok('reciting part of it counts, without the unfinished verse',doc()['prac'][0]['ok']==[1,2,3,4,5,6] and 'saved to your progress' in g.inner_text('#tres'),(doc()['prac'],g.inner_text('#tres')))
+    ok('reciting part of it counts, without the unfinished verse',doc()['prac'][0]['ok']==[1,2,3,4,5,6] and 'Saved to your progress' in g.inner_text('#tres') and 'Verse 7 was only partly there' in g.inner_text('#tres'),(doc()['prac'],g.inner_text('#tres')))
     g.click('[data-a=recnew]');
-    if g.is_visible('#rmic') and not g.is_visible('#rchk'): g.click('#rmic');g.wait_for_timeout(50)
     g.fill('#rt',' '.join([line]*24+[line.replace('glad to ','')]));g.click('#rchk');g.wait_for_timeout(80);ok('a slip marks its verse',doc()['prac'][0]['no']==[25])
     g.click('[data-slip]');g.wait_for_timeout(50);ok("don't count clears it",doc()['prac'][0]['no']==[])
     before=xp();g.click('#tres [data-g]');g.wait_for_timeout(80);ok('a graded review replaces that day\'s practice points',before==25 and xp()==113,(before,xp()))
-    ok('fits on a phone',all((go(h),g.evaluate('document.documentElement.scrollWidth<=innerWidth'))[1] for h in('library','progress','p-jude-1')));ok('no page errors',not errs,errs);b.close()
+    # picking verses, on a second passage with different words in each verse
+    W=['The miller walked down to the river with his grain.','His daughter sang a cheerful song along the road.','Nobody remembered why the old bridge had fallen.','The builders kept their promise and worked all winter.','Children ran to the water and were not afraid.','So the town rejoiced until the evening bells rang.','Then everyone went home to supper and slept.']
+    go('add');g.fill('#paste','Obadiah 1:1-7\n'+' '.join(f'{i+1} {x}' for i,x in enumerate(W)));g.select_option('#st','review');g.click('#save');g.wait_for_timeout(150)
+    ob=lambda:g.evaluate('Store.get("chapters/obadiah-1-1-7")');talk=lambda *n:' '.join(W[i-1] for i in n).lower().replace('.','')
+    g.select_option('#pkb','5');g.wait_for_timeout(50);ok('verses outside the choice are dimmed',g.locator('.vc.out').count()==2)
+    g.click('[data-a=test]');ok('the typing test covers only those verses','of 5' in g.inner_text('#tpos'),g.inner_text('#tpos'));g.keyboard.type(''.join(w[0] for i in(0,1,2,3,4) for w in W[i].split()));g.wait_for_timeout(80)
+    ok('finishing them is saved, not graded',ob()['prac'][0]['ok']==[1,2,3,4,5] and not ob()['last'] and g.locator('#tres [data-g]').count()==0,ob())
+    g.click('[data-a=rec]:visible');g.screenshot(path='/tmp/pk1.png');g.fill('#rt',talk(1,2,3)+' the builders');g.wait_for_timeout(500);ok('verses light up while words arrive','verses 1–3' in g.inner_text('#rlive') and g.locator('.vc.ok').count()==3,(g.inner_text('#rlive'),g.locator('.vc.ok').count()));g.screenshot(path='/tmp/pk2.png')
+    g.fill('#rt',talk(2,3).replace('cheerful','happy'));g.click('#rchk');g.wait_for_timeout(80);t=g.inner_text('#tres');ok('starting partway is understood','1 slip in verses 2–3' in t and 'his daughter sang a happy song along the road' in t and ob()['prac'][0]=={'d':ob()['prac'][0]['d'],'ok':[1,3,4,5],'no':[2]},(t,ob()['prac']));g.screenshot(path='/tmp/pk3.png')
+    g.click('[data-a=recnew]');g.fill('#rt',talk(1,2,3,4,5));g.click('#rchk');g.wait_for_timeout(80);ok('picked verses done',"everything you picked" in g.inner_text('#tres'),g.inner_text('#tres'))
+    g.click('[data-a=pkall]');g.click('[data-a=recnew]');g.fill('#rt',talk(1,2,3,4,5,6,7));g.click('#rchk');g.wait_for_timeout(80);ok('the whole passage can be graded','Save grade: Easy' in g.inner_text('#tres'),g.inner_text('#tres'))
+    g.click('[data-a=recnew]');g.fill('#rt','what is the weather like in new york today');g.click('#rchk');ok('unrelated words are refused',"doesn't sound like" in g.inner_text('#rmsg'))
+    ok('fits on a phone',all((go(h),g.evaluate('document.documentElement.scrollWidth<=innerWidth'))[1] for h in('library','progress','p-jude-1')));ok('no page errors',not errs,errs)
+    # an open app picks up a new version by itself
+    sw=here+'/../../public/sw.js';old=open(sw).read()
+    h=b.new_context().new_page();h.goto(U);h.evaluate('navigator.serviceWorker.ready.then(()=>1)');h.wait_for_timeout(500);h.reload();h.wait_for_timeout(300);h.evaluate('window.mark=1')
+    try:
+        open(sw,'w').write(old.replace('const VERSION="','const VERSION="t'));h.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())');h.wait_for_timeout(1500);ok('updates apply by themselves',h.evaluate('window.mark')is None)
+    finally: open(sw,'w').write(old)
+    b.close()
 finally: srv.kill()
 sys.exit(1 if bad else 0)

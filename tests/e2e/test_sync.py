@@ -28,7 +28,6 @@ try:
         go(g,'add');g.fill('#paste',ref+'\n'+' '.join(f'{i+1} {line}' for i in range(n)));g.select_option('#st','review');g.click('#save');g.wait_for_timeout(120)
     def recite(g,pid,n,edit=lambda s:s):
         go(g,'p-'+pid);g.click('[data-a=rec]:visible');g.fill('#rt',edit(' '.join([line]*n)))
-        if g.is_visible('#rmic') and not g.is_visible('#rchk'): g.click('#rmic');g.wait_for_timeout(50)
         g.click('#rchk');g.click('#tres [data-g]');g.wait_for_timeout(80)
     xa,A=device(390);xb,B=device(1280)
     add(A,'Jude',25);sign(A,'m@example.com','longpassword',True);A.screenshot(path='/tmp/acct-phone.png')

@@ -160,23 +160,29 @@ function rPass(){
   $("phead").innerHTML=`<div class="row sp"><h1>${esc(nm(c))}</h1>${c.status?`<span class="pct" style="background:#6b5c63">${L?"Learning":"Paused"}</span>`:pct(c)}</div><p class="sm mute">${[lastTxt(c),c.last&&BY[c.by],c.status?"":dueTxt(c),c.s?plural(c.s,"day")+" gap":"",plural(c.reps||0,"review")].filter(Boolean).join(" · ")}</p>${known(c).size?`<div class="lv"><div class="xpb"><i style="width:${known(c).size/nverses(c)*100}%"></i></div><span class="sm">${known(c).size} of ${plural(nverses(c),"verse")} word-perfect at your last try</span></div>`:""}${(c.hist||[]).length?`<div class="hist sm mute" aria-label="Grade history">${c.hist.slice(-30).map(h=>`<i title="${esc(fmt(h.d))}: ${GN[h.g]||""}" style="background:${GC[h.g]||"#999"}"></i>`).join("")}</div>`:""}`;
   const weak=Object.keys(c.miss||{}).length;
   $("pctl").innerHTML=!tx.length?`<div class="empty" style="flex:1 1 100%;display:grid;gap:12px;justify-items:start">Paste the text once to turn on hints and the typing test.<button type="button" class="pri" data-a="edit">Add text</button></div>`
-    :test||rec?"":`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
+    :test||rec?"":pickBar(c)+`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
   $("pgrade").innerHTML=test||rec?"":tx.length?`<p class="sm mute">Recite the whole passage aloud for the grade that counts most. The typing test can grade it too, up to Good.</p>`:`<h2>Grade it by hand</h2>${gb(c)}`;
   $("pset").innerHTML=(L&&tx.length?`<label class="sm">Learned through verse <select id="upto"><option value="0">none</option>${tx.map((_,i)=>`<option${c.upto===vfrom(c)+i?" selected":""}>${vfrom(c)+i}</option>`).join("")}</select></label>`:"")
     +`${tx.length?`<button type="button" data-a="edit">Edit text</button>`:""}<button type="button" data-a="st-learning"${L?" hidden":""}>Move to learning</button><button type="button" data-a="st-paused"${c.status==="paused"?" hidden":""}>Pause reviews</button><button type="button" data-a="st-"${c.status?"":" hidden"}>Put in review</button><button type="button" data-a="del">Remove</button>${tx.length?`<div style="flex:1 1 100%;display:grid;gap:8px"><b class="sm">Grade by hand</b>${gb(c)}</div>`:""}`;
   rGrid();rFull();
 }
 function rGrid(){
-  const c=get(cur);if(!c)return;const tx=vs(cur),f=vfrom(c),kn=known(c);
-  $("grid").innerHTML=Array.from({length:nverses(c)},(_,i)=>{const v=f+i,t=tx[i],m=test?.res[v],on=t&&(shown.has(v)&&!test);
-    const cls=test?(m!=null?(m===0?" ok":m<3?" meh":" bad"):"")+(test.v===v?" cur":""):c.miss?.[v]?(c.miss[v]<3?" meh":" bad"):kn.has(v)?" ok":"";
+  const c=get(cur);if(!c)return;const tx=vs(cur),f=vfrom(c),kn=known(c),rg=range(c);
+  $("grid").innerHTML=Array.from({length:nverses(c)},(_,i)=>{const v=f+i,t=tx[i],m=test?test.res[v]:live?.vs.includes(v)?(live.bad[v]?1:0):null,on=t&&(shown.has(v)&&!test);
+    const off=!test&&(v<rg.a||v>rg.b),cls=(off?" out":"")+(test||rec?(m!=null?(m===0?" ok":m<3?" meh":" bad"):"")+(test?.v===v?" cur":""):c.miss?.[v]?(c.miss[v]<3?" meh":" bad"):kn.has(v)?" ok":"");
     return`<div class="vc${on?" on":""}${cls}"><button type="button" class="hit" data-v="${v}" aria-label="Verse ${v}${on?", hide hint":""}">${v}</button>${on?`<span class="hl">${esc(fl(t))}</span>`:""}${t?`<button type="button" class="fw" data-full="${v}" aria-label="Show all of verse ${v}">Full</button>`:""}</div>`}).join("");
 }
 function rFull(){const c=get(cur),t=c&&full?vs(cur)[full-vfrom(c)]:"";$("vfull").hidden=!t;$("vfull").innerHTML=t?`<b>${full}</b> ${esc(t)}<br><button type="button" data-full="0">Close</button>`:""}
+/* ---- which verses to practice: all of them unless some are picked ---- */
+const picks={};
+function range(c){const f=vfrom(c),l=f+nverses(c)-1,p=picks[c.id]||{a:f,b:c.status==="learning"&&c.upto?c.upto:l},a=Math.min(Math.max(p.a,f),l);return{a,b:Math.min(Math.max(p.b,a),l)}}
+const whole=c=>{const{a,b}=range(c),f=vfrom(c);return a===f&&b===f+nverses(c)-1};
+function pickBar(c){const f=vfrom(c),n=nverses(c),{a,b}=range(c),o=(s,from)=>Array.from({length:n},(_,i)=>f+i).filter(v=>v>=from).map(v=>`<option${v===s?" selected":""}>${v}</option>`).join("");
+  return n<2?"":`<div class="row pick"><label>Practice verses <select id="pka">${o(a,f)}</select></label><label>to <select id="pkb">${o(b,a)}</select></label>${whole(c)?"":`<button type="button" data-a="pkall">All ${n}</button>`}</div>`}
 /* ---- typing test: the input is never rebuilt, so a phone keyboard stays up ---- */
 function begin(only){
   const c=get(cur),f=vfrom(c),tx=vs(cur);let list=tx.map((t,i)=>t?f+i:0).filter(Boolean);
-  if(only)list=list.filter(v=>c.miss?.[v]);else if(c.status==="learning"&&c.upto)list=list.filter(v=>v<=c.upto);
+  if(only)list=list.filter(v=>c.miss?.[v]);else{const{a,b}=range(c);list=list.filter(v=>v>=a&&v<=b)}
   if(!list.length)return;shown.clear();full=0;chk=null;$("tres").hidden=true;test={id:cur,list,v:list[0],w:0,tries:0,res:{},bad:new Set(),only};skip();
   $("tp").hidden=false;rPass();rTest();$("ti").value="";$("ti").focus({preventScroll:true});$("tp").scrollIntoView({block:"start"});
 }
@@ -217,50 +223,48 @@ function bank(t){
 }
 let held=null;
 function stopTest(){
-  const t=test,c=get(cur);end();const r=bank(t);if(!r)return;held=t;const left=t.list.length-r.n;
-  $("tres").hidden=false;$("tres").innerHTML=`<h2>${r.m?plural(r.m,"miss").replace("misss","misses"):"Word-perfect"} in ${plural(r.n,"verse")}</h2><p>Saved to your progress. ${left?`${plural(left,"verse")} to go before this can be graded.`:""}</p><div class="row"><button type="button" class="pri" data-a="resume">Keep going</button></div>`;
+  const t=test,c=get(cur);end();const r=bank(t);if(!r)return;held=t;const left=t.list.length-r.n,tot=vs(cur).filter(Boolean).length-r.n;
+  $("tres").hidden=false;$("tres").innerHTML=`<h2>${r.m?plural(r.m,"miss").replace("misss","misses"):"Word-perfect"} in ${plural(r.n,"verse")}</h2><p>Saved to your progress. ${left?`${plural(left,"verse")} to go${tot===left?" before this can be graded":" in the ones you picked"}.`:""}</p><div class="row"><button type="button" class="pri" data-a="resume">Keep going</button></div>`;
   $("tres").scrollIntoView({block:"start"});
 }
-/* ---- recite aloud: the page only ever receives words, never sound ---- */
-let rec=false,chk=null,dict=null,dstate="idle",auto=false;const drafts={};
+/* ---- recite aloud: any dictation tool types into the box, and the words are matched to verses ---- */
+let rec=false,chk=null,live=null,lt=0;const drafts={};
+const scope=()=>{const c=get(cur),f=vfrom(c),{a,b}=range(c);return vs(cur).map((t,i)=>({v:f+i,t})).filter(x=>x.t&&x.v>=a&&x.v<=b)};
+const fits=r=>!(r.matched<3&&r.matched<r.spoken||r.matched/Math.max(1,r.spoken)<.4);
+/* verses covered, leaving out one that was only started */
+const covered=(r,L)=>{const x=L.slice(r.first,r.stop?r.through:L.length).map(q=>q.v);return r.cut?x.slice(0,-1):x};
 function rRec(){
-  const live=dstate==="listening",busy=dstate==="starting"||dstate==="finishing",n=$("rt").value.trim().split(/\s+/).filter(Boolean).length;
-  $("rp").hidden=!rec;$("rmic").hidden=!dict;$("rmic").disabled=busy;$("rmic").textContent=live?"Stop and check":busy?(dstate==="starting"?"Starting…":"Finishing…"):n?"Keep reciting":"Start listening";
-  $("rchk").hidden=live||busy||!n;$("rst").textContent=live?"Listening. Recite at your own pace.":dict?"Recite the whole passage from memory, then check it.":"Tap the box, then use the microphone key on your keyboard to recite.";
-  $("rn").textContent=n?plural(n,"word"):"";$("rp").classList.toggle("live",live);
+  const n=$("rt").value.trim().split(/\s+/).filter(Boolean).length;$("rp").hidden=!rec;$("rchk").disabled=!n;$("rn").textContent=n?plural(n,"word"):"";
+  const c=get(cur);if(c)$("rst").textContent=whole(c)?"Recite as much as you like from memory.":`Recite verses ${range(c).a} to ${range(c).b} from memory.`;
+  $("rlive").textContent=live?.vs.length?`Heard so far: verse${live.vs.length>1?"s":""} ${live.vs[0]}${live.vs.length>1?"–"+live.vs[live.vs.length-1]:""}`:"";
 }
-function listen(){ /* must run straight from the tap */
-  $("rmsg").textContent="";
-  dict.start().catch(e=>{const k=e?.code;if(k==="stopped")return;
-    $("rmsg").textContent=k==="not_granted"?"The microphone is off for this page. Allow it in your browser settings, or type in the box.":k==="dismissed"?"Tap again when you're ready to allow the microphone.":k==="unavailable"?"Speech isn't available here. Use your keyboard's microphone key in the box instead.":"The microphone didn't start. It needs an internet connection. The typing test works offline.";
-    if(k==="unavailable")dict=null;rRec()});
+/* light up verses while words arrive */
+function follow(){
+  clearTimeout(lt);lt=setTimeout(()=>{if(!rec)return;const L=scope(),t=$("rt").value;live=null;
+    if(t.trim()&&L.length<=80){const r=checkSpeech(L,t,toks);if(fits(r)){const bad={};r.slips.forEach(x=>{if(x.count)bad[x.v]=1});live={vs:covered(r,L),bad}}}
+    rRec();rGrid()},350);
 }
-function openRec(){chk=null;$("tres").hidden=true;shown.clear();full=0;rec=true;$("rt").value=drafts[cur]||"";$("rmsg").textContent="";if(dict&&!$("rt").value)listen();rPass();rRec();if(!dict)$("rt").focus({preventScroll:true});$("rp").scrollIntoView({block:"start"})}
-function closeRec(){rec=false;auto=false;if(dstate!=="idle")dict?.stop().catch(()=>{});$("rp").hidden=true}
+function openRec(){chk=null;live=null;$("tres").hidden=true;shown.clear();full=0;rec=true;const b=$("rt");b.value=drafts[cur]||"";$("rmsg").textContent="";rPass();rRec();follow();b.focus({preventScroll:true});b.setSelectionRange(b.value.length,b.value.length);$("rp").scrollIntoView({block:"start"})}
+function closeRec(){rec=false;live=null;clearTimeout(lt);$("rp").hidden=true}
 function check(){
-  const c=get(cur),f=vfrom(c);if(!c||!$("rt").value.trim())return;
-  let L=vs(cur).map((t,i)=>({v:f+i,t})).filter(x=>x.t);const total=L.length;if(c.status==="learning"&&c.upto)L=L.filter(x=>x.v<=c.upto);
-  const r=checkSpeech(L,$("rt").value,toks);
-  if(r.matched<3&&r.matched<r.spoken||r.matched/Math.max(1,r.spoken)<.4){$("rmsg").textContent=`That doesn't sound like ${nm(c)}. Edit the words below, or clear them and try again.`;return}
-  closeRec();chk={...r,id:cur,n:r.stop?r.through:L.length,verses:(r.stop?L.slice(0,r.through):L).map(x=>x.v),part:!!r.stop||L.length<total};if(r.cut)chk.verses=chk.verses.slice(0,-1);
+  const c=get(cur);if(!c||!$("rt").value.trim())return;
+  const L=scope(),total=vs(cur).filter(Boolean).length,r=checkSpeech(L,$("rt").value,toks);
+  if(!fits(r)){$("rmsg").textContent=`That doesn't sound like ${whole(c)?nm(c):`the verses you picked (${range(c).a} to ${range(c).b})`}. Edit the words, or clear them and try again.`;return}
+  const done=covered(r,L);closeRec();
+  chk={...r,id:cur,n:Math.max(1,done.length),verses:done,goal:L.length,all:done.length===total,cutAt:r.cut?r.stop:null};
   rPass();rRes();$("tres").hidden=false;$("tres").scrollIntoView({block:"start"});
 }
 function rRes(){
-  const c=get(chk.id),m=chk.slips.reduce((a,s)=>a+(s.count?s.w:0),0),g=chk.lost?1:suggest(c,m,chk.n);
-  chk.miss={...(c.miss||{})};for(const v of chk.verses)delete chk.miss[v];for(const s of chk.slips)if(s.count)chk.miss[s.v]=(chk.miss[s.v]||0)+s.w;
-  if(chk.verses.length)patch(c,{prac:note(c,chk.verses.filter(v=>!chk.miss[v]),chk.verses.filter(v=>chk.miss[v])),...(chk.part?{miss:chk.miss}:{})});
+  const c=get(chk.id),m=chk.slips.reduce((a,s)=>a+(s.count?s.w:0),0),g=chk.lost?1:suggest(c,m,chk.n),V=chk.verses;
+  chk.miss={...(c.miss||{})};for(const v of V)delete chk.miss[v];for(const s of chk.slips)if(s.count&&V.includes(s.v))chk.miss[s.v]=(chk.miss[s.v]||0)+s.w;
+  if(V.length)patch(c,{prac:note(c,V.filter(v=>!chk.miss[v]),V.filter(v=>chk.miss[v])),...(chk.all?{}:{miss:chk.miss})});
   const li=(s,i)=>`<li><div><b>${s.v}</b> ${s.skip?"Skipped this verse":`${esc(s.pre)} <mark>${s.text?esc(s.text):"＋"}</mark> ${esc(s.post)}<br><span class="sm mute">${!s.said?"Left out":s.text?"You said: "+esc(s.said):"Added: "+esc(s.said)}</span>`}</div><button type="button" data-slip="${i}">${s.count?"Don't count":"Count it"}</button></li>`;
-  const row=on=>chk.slips.map((s,i)=>s.count===on?li(s,i):"").join(""),yes=row(true),no=row(false);
-  $("tres").innerHTML=`<h2>${m?plural(m,"slip"):"Word-perfect"} in ${plural(chk.n,"verse")}</h2><p>${chk.stop?`You stopped at verse ${chk.stop}. Those verses are saved to your progress. Recite the whole passage to grade it.`:chk.part?"Saved to your progress. Recite the whole passage to grade it.":saveBtn(c,g,"audio")}</p>`
-    +(yes?`<h3>Slips</h3><ul class="slips">${yes}</ul>`:"")+(no?`<h3>Not counted</h3><p class="sm mute">The microphone may have misheard these.</p><ul class="slips">${no}</ul>`:"")
-    +`<div class="row"><button type="button" data-a="rec">${chk.stop?"Keep reciting":"See what was heard"}</button><button type="button" data-a="recnew">Start over</button></div>`;
-}
-async function setupDict(){
-  try{dict=await speech()||null}catch(e){}if(!dict)return;
-  dict.onFinal(({text})=>{const b=$("rt");b.value=b.value?b.value+(/^\s/.test(text)||/\s$/.test(b.value)?"":" ")+text:text.trimStart();if(cur)drafts[cur]=b.value;b.scrollTop=1e6;rRec()});
-  dict.onPartial(({text})=>{$("rlive").textContent=text});
-  dict.onState(({state,reason})=>{dstate=state;if(state==="idle"){$("rlive").textContent="";if(rec&&(reason==="hidden"||reason==="time_limit"||reason==="upstream_error"||reason==="rate_limited"))$("rmsg").textContent="Listening stopped. Your words are kept, so tap Keep reciting to go on.";if(rec&&reason==="viewer_stopped"&&$("rt").value.trim())setTimeout(()=>{if(rec&&dstate==="idle")check()},0)}rRec()});
-  rRec();
+  const row=on=>chk.slips.map((s,i)=>s.count===on?li(s,i):"").join(""),yes=row(true),no=row(false),more=chk.stop||V.length<chk.goal;
+  const span=V.length?(V.length>1?`verses ${V[0]}–${V[V.length-1]}`:`verse ${V[0]}`):"";
+  $("tres").innerHTML=`<h2>${!V.length?"Not a full verse yet":`${m?plural(m,"slip"):"Word-perfect"} in ${span}`}</h2><p>${chk.all?saveBtn(c,g,"audio"):(V.length?"Saved to your progress. ":"")+(chk.cutAt?`Verse ${chk.cutAt} was only partly there, so it isn't counted yet. `:"")+(more?"":"That's everything you picked. ")+"Recite the whole passage to grade it."}</p>`
+    +(yes?`<h3>Slips</h3><ul class="slips">${yes}</ul>`:"")+(no?`<h3>Not counted</h3><p class="sm mute">Voice-to-text may have misheard these.</p><ul class="slips">${no}</ul>`:"")
+    +(V.length?`<details class="more"${V.length<=8?" open":""}><summary>What was heard, verse by verse</summary><ol class="heard">${V.map(v=>`<li class="${chk.miss[v]?"no":"yes"}"><b>${v}</b> <span>${esc(chk.heard[v]||"(nothing heard)")}</span></li>`).join("")}</ol></details>`:"")
+    +`<div class="row"><button type="button" data-a="rec">${more?"Keep reciting":"Edit the words"}</button><button type="button" data-a="recnew">Start over</button></div>`;
 }
 /* ---- progress ---- */
 function rProg(){
@@ -295,7 +299,7 @@ function render(){if(!$("today").hidden)rToday();if(!$("library").hidden)rLib();
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset,c=cur&&get(cur);
   if(d.open)return open(d.open);
-  if(d.g){const x=get(d.id),f=grade(x,+d.g,d.by||"self");if(chk&&chk.id===d.id){f.miss=chk.miss;if(!chk.stop)delete drafts[d.id]}chk=null;$("tres").hidden=true;const b0=stats();patch(x,f).then(ok=>{if(!ok)return;const s1=stats(),up=s1.level>b0.level,gain=s1.xp-b0.xp;
+  if(d.g){const x=get(d.id),f=grade(x,+d.g,d.by||"self");if(chk&&chk.id===d.id){f.miss=chk.miss;delete drafts[d.id]}chk=null;$("tres").hidden=true;const b0=stats();patch(x,f).then(ok=>{if(!ok)return;const s1=stats(),up=s1.level>b0.level,gain=s1.xp-b0.xp;
     toast(`${nm(x)}: ${GN[d.g]}. Next review ${fmt(addD(now(),f.s))}.${gain>0?` +${gain} points.`:""}${up?` New level: ${s1.rank[0]}!`:""}`,async()=>{D[x.coll][x.id]=x;render();await db.doc(x.coll+"/"+x.id).set(strip(x))})});return}
   if(d.slip!=null&&chk){const s=chk.slips[+d.slip];s.count=!s.count;rRes();return}
   if(d.full!=null){full=+d.full;rFull();return}
@@ -305,9 +309,9 @@ document.addEventListener("click",async e=>{
   const a=d.a;if(!a||!c)return;
   if(a==="rec")openRec();else if(a==="recnew"){delete drafts[cur];openRec()}
   else if(a==="recstop"){closeRec();rPass()}
-  else if(a==="recclear"){$("rt").value="";delete drafts[cur];$("rmsg").textContent="";rRec()}
+  else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;$("rmsg").textContent="";rRec();rGrid();$("rt").focus()}
   else if(a==="reccheck")check();
-  else if(a==="mic"){if(dstate==="listening"){try{await dict.stop()}catch(e){}if(rec){if($("rt").value.trim())check();else $("rmsg").textContent="I didn't catch any words. Try again."}}else listen()}
+  else if(a==="pkall"){delete picks[cur];const l=vfrom(c)+nverses(c)-1;picks[cur]={a:vfrom(c),b:l};held=null;rPass()}
   else if(a==="test")begin(false);else if(a==="weak")begin(true);
   else if(a==="reveal"){step(true);if(test)$("ti").focus({preventScroll:true})}
   else if(a==="endtest")stopTest();
@@ -318,8 +322,9 @@ document.addEventListener("click",async e=>{
 });
 $("ti").addEventListener("input",e=>{const v=e.target.value;e.target.value="";for(const ch of v.normalize("NFD").replace(/[^\p{L}\p{N}]/gu,""))type(ch)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(full){full=0;rFull()}else if(test)stopTest()}});
-document.addEventListener("change",e=>{if(e.target.id==="upto"&&cur)patch(get(cur),{upto:+e.target.value||null})});
-$("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;rRec()});
+document.addEventListener("change",e=>{if((e.target.id==="pka"||e.target.id==="pkb")&&cur){const a=+$("pka").value,b=+$("pkb").value;picks[cur]={a,b:Math.max(a,b)};held=null;rPass();return}
+  if(e.target.id==="upto"&&cur)patch(get(cur),{upto:+e.target.value||null})});
+$("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg").textContent="";rRec();follow()});
 $("back").addEventListener("click",()=>go(cameFrom));
 $("find").addEventListener("input",rLib);$("sort").addEventListener("change",rLib);
 $("paste").addEventListener("input",rPrev);$("ref").addEventListener("input",rPrev);$("form").addEventListener("submit",save);
@@ -328,7 +333,11 @@ $("lim").addEventListener("change",async e=>{const o=lim;lim=+e.target.value;rTo
 $("tundo").addEventListener("click",async()=>{const u=undo;undo=null;$("toast").hidden=true;try{await u?.()}catch(e){toast("Couldn't undo. Check your connection.")}});
 $("backup").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(JSON.stringify({app:"scripture-memory",saved:now(),chapters:D.chapters,verses:D.verses,texts:T,settings:{perDay:lim}}));toast("Backup copied.")}catch(e){toast("Your browser blocked copying. Try again.")}});
 addEventListener("hashchange",route);
-let day=now();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&day!==now()){day=now();render()}});
+/* a new version of the app is ready: switch to it unless something is in progress */
+let stale=false;const refresh=()=>{if(stale&&!test&&!rec&&!($("tres").hidden===false)&&!$("paste").value&&!document.activeElement?.matches?.("input,textarea,select"))location.reload()};
+if(navigator.serviceWorker?.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>{stale=true;refresh()});
+addEventListener("hashchange",()=>setTimeout(refresh,50));
+let day=now();document.addEventListener("visibilitychange",()=>{if(!document.hidden){navigator.serviceWorker?.getRegistration?.().then(x=>x?.update()).catch(()=>{});refresh()}if(!document.hidden&&day!==now()){day=now();render()}});
 $("impb").addEventListener("click",async()=>{
   let b;try{b=JSON.parse($("imp").value.trim())}catch(e){}
   if(b?.app!=="scripture-memory"||!b.chapters){toast("That isn't a full backup. Copy it again and paste all of it.");return}
@@ -338,7 +347,7 @@ $("impb").addEventListener("click",async()=>{
   if(b.settings?.perDay)await db.doc("settings/main").set({perDay:b.settings.perDay});$("imp").value="";
   toast(`Loaded ${plural(n,"passage")}.${k?` Kept newer progress on ${k}.`:""}`)}catch(e){toast("This device is out of space for the app.")}
 });
-route();rPrev();setupDict();
+route();rPrev();
 const slow=setTimeout(()=>{if(!loaded)$("sum").textContent="Still loading. Check your connection, or reopen the page."},10000);
 (async()=>{
   db=Store.db();
