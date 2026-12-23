@@ -40,6 +40,14 @@ try:
     g.click('[data-a=rec]:visible');g.screenshot(path='/tmp/pk1.png');g.fill('#rt',talk(1,2,3)+' the builders');g.wait_for_timeout(500);ok('verses light up while words arrive','verses 1–3' in g.inner_text('#rlive') and g.locator('.vc.ok').count()==3,(g.inner_text('#rlive'),g.locator('.vc.ok').count()));g.screenshot(path='/tmp/pk2.png')
     g.fill('#rt',talk(2,3).replace('cheerful','happy'));g.click('#rchk');g.wait_for_timeout(80);t=g.inner_text('#tres');ok('starting partway is understood','1 slip in verses 2–3' in t and 'his daughter sang a happy song along the road' in t and ob()['prac'][0]=={'d':ob()['prac'][0]['d'],'ok':[1,3,4,5],'no':[2]},(t,ob()['prac']));g.screenshot(path='/tmp/pk3.png')
     g.click('[data-a=recnew]');g.fill('#rt',talk(1,2,3,4,5));g.click('#rchk');g.wait_for_timeout(80);ok('picked verses done',"everything you picked" in g.inner_text('#tres'),g.inner_text('#tres'))
+    # the slider
+    def at(k,d): # drag a handle to a verse, 1 to 7
+        q=g.locator('#sl').bounding_box();X=lambda v:q['x']+15+(q['width']-30)*(v-1)/6;now=int(g.input_value('#sl'+k));y=q['y']+24
+        g.mouse.move(X(now),y);g.mouse.down();g.mouse.move((X(now)+X(d))/2,y);g.mouse.move(X(d),y);g.mouse.up();g.wait_for_timeout(40);return g.input_value('#pka'),g.input_value('#pkb')
+    g.locator('#sl').scroll_into_view_if_needed();g.evaluate('document.querySelector(".pick").scrollIntoView({block:"center"})')
+    ok('dragging the last handle',at('b',4)==('1','4'));ok('dragging the first handle',at('a',2)==('2','4') and 'verses 2–4 (3)' in g.inner_text('#pkt') and g.locator('.vc.out').count()==4,g.inner_text('#pkt'));g.screenshot(path='/tmp/sl1.png')
+    ok('a handle pushes the other along',at('a',6)==('6','6'));ok('and they come apart either way',at('a' if g.evaluate('$("sla").style.zIndex')=='3' else 'b',5) in(('5','6'),('5','5')))
+    q=g.locator('#sl').bounding_box();g.mouse.click(q['x']+15+(q['width']-30)*2/6,q['y']+24);ok('tapping the bar moves the nearest handle',g.input_value('#pka')=='3');g.focus('#slb');g.keyboard.press('Home');ok('it works from the keyboard',(g.input_value('#pka'),g.input_value('#pkb'))==('1','1'))
     g.click('[data-a=pkall]');g.click('[data-a=recnew]');g.fill('#rt',talk(1,2,3,4,5,6,7));g.click('#rchk');g.wait_for_timeout(80);ok('the whole passage can be graded','Save grade: Easy' in g.inner_text('#tres'),g.inner_text('#tres'))
     g.click('[data-a=recnew]');g.fill('#rt','what is the weather like in new york today');g.click('#rchk');ok('unrelated words are refused',"doesn't sound like" in g.inner_text('#rmsg'))
     ok('fits on a phone',all((go(h),g.evaluate('document.documentElement.scrollWidth<=innerWidth'))[1] for h in('library','progress','p-jude-1')));ok('no page errors',not errs,errs)

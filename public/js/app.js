@@ -164,7 +164,7 @@ function rPass(){
   $("pgrade").innerHTML=test||rec?"":tx.length?`<p class="sm mute">Recite the whole passage aloud for the grade that counts most. The typing test can grade it too, up to Good.</p>`:`<h2>Grade it by hand</h2>${gb(c)}`;
   $("pset").innerHTML=(L&&tx.length?`<label class="sm">Learned through verse <select id="upto"><option value="0">none</option>${tx.map((_,i)=>`<option${c.upto===vfrom(c)+i?" selected":""}>${vfrom(c)+i}</option>`).join("")}</select></label>`:"")
     +`${tx.length?`<button type="button" data-a="edit">Edit text</button>`:""}<button type="button" data-a="st-learning"${L?" hidden":""}>Move to learning</button><button type="button" data-a="st-paused"${c.status==="paused"?" hidden":""}>Pause reviews</button><button type="button" data-a="st-"${c.status?"":" hidden"}>Put in review</button><button type="button" data-a="del">Remove</button>${tx.length?`<div style="flex:1 1 100%;display:grid;gap:8px"><b class="sm">Grade by hand</b>${gb(c)}</div>`:""}`;
-  rGrid();rFull();
+  showPick();rGrid();rFull();
 }
 function rGrid(){
   const c=get(cur);if(!c)return;const tx=vs(cur),f=vfrom(c),kn=known(c),rg=range(c);
@@ -177,8 +177,18 @@ function rFull(){const c=get(cur),t=c&&full?vs(cur)[full-vfrom(c)]:"";$("vfull")
 const picks={};
 function range(c){const f=vfrom(c),l=f+nverses(c)-1,p=picks[c.id]||{a:f,b:c.status==="learning"&&c.upto?c.upto:l},a=Math.min(Math.max(p.a,f),l);return{a,b:Math.min(Math.max(p.b,a),l)}}
 const whole=c=>{const{a,b}=range(c),f=vfrom(c);return a===f&&b===f+nverses(c)-1};
-function pickBar(c){const f=vfrom(c),n=nverses(c),{a,b}=range(c),o=(s,from)=>Array.from({length:n},(_,i)=>f+i).filter(v=>v>=from).map(v=>`<option${v===s?" selected":""}>${v}</option>`).join("");
-  return n<2?"":`<div class="row pick"><label>Practice verses <select id="pka">${o(a,f)}</select></label><label>to <select id="pkb">${o(b,a)}</select></label>${whole(c)?"":`<button type="button" data-a="pkall">All ${n}</button>`}</div>`}
+function pickBar(c){const f=vfrom(c),n=nverses(c),l=f+n-1,{a,b}=range(c),o=s=>Array.from({length:n},(_,i)=>`<option${f+i===s?" selected":""}>${f+i}</option>`).join("");
+  return n<2?"":`<div class="pick" role="group" aria-labelledby="pkt"><div class="row sp"><b id="pkt"></b><button type="button" class="lnk" id="pkall" data-a="pkall">All ${n}</button></div>
+    <div class="pkr"><select id="pka" aria-label="First verse">${o(a)}</select><div class="sl" id="sl"><i></i><input type="range" id="sla" min="${f}" max="${l}" value="${a}" aria-label="First verse"><input type="range" id="slb" min="${f}" max="${l}" value="${b}" aria-label="Last verse"></div><select id="pkb" aria-label="Last verse">${o(b)}</select></div></div>`}
+/* moves the handles, menus and grid together, without rebuilding them mid-drag. One handle pushes the other along. */
+function setPick(a,b,lead){
+  const c=get(cur);if(!c)return;if(a>b){if(lead==="a")b=a;else a=b}picks[cur]={a,b};if(held){held=null;$("tres").hidden=true}showPick();rGrid();
+}
+function showPick(){
+  const c=get(cur);if(!c||!$("sl"))return;const{a,b}=range(c),f=vfrom(c),w=nverses(c)-1,all=whole(c);
+  $("pka").value=$("sla").value=a;$("pkb").value=$("slb").value=b;$("sl").style.setProperty("--a",(a-f)/w);$("sl").style.setProperty("--b",(b-f)/w);
+  $("sla").style.zIndex=a===b&&a-f>w/2?3:2;$("pkt").textContent=all?"Practice all verses":a===b?`Practice verse ${a}`:`Practice verses ${a}–${b} (${b-a+1})`;$("pkall").style.visibility=all?"hidden":"";
+}
 /* ---- typing test: the input is never rebuilt, so a phone keyboard stays up ---- */
 function begin(only){
   const c=get(cur),f=vfrom(c),tx=vs(cur);let list=tx.map((t,i)=>t?f+i:0).filter(Boolean);
@@ -311,7 +321,7 @@ document.addEventListener("click",async e=>{
   else if(a==="recstop"){closeRec();rPass()}
   else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;$("rmsg").textContent="";rRec();rGrid();$("rt").focus()}
   else if(a==="reccheck")check();
-  else if(a==="pkall"){delete picks[cur];const l=vfrom(c)+nverses(c)-1;picks[cur]={a:vfrom(c),b:l};held=null;rPass()}
+  else if(a==="pkall")setPick(vfrom(c),vfrom(c)+nverses(c)-1)
   else if(a==="test")begin(false);else if(a==="weak")begin(true);
   else if(a==="reveal"){step(true);if(test)$("ti").focus({preventScroll:true})}
   else if(a==="endtest")stopTest();
@@ -322,8 +332,12 @@ document.addEventListener("click",async e=>{
 });
 $("ti").addEventListener("input",e=>{const v=e.target.value;e.target.value="";for(const ch of v.normalize("NFD").replace(/[^\p{L}\p{N}]/gu,""))type(ch)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(full){full=0;rFull()}else if(test)stopTest()}});
-document.addEventListener("change",e=>{if((e.target.id==="pka"||e.target.id==="pkb")&&cur){const a=+$("pka").value,b=+$("pkb").value;picks[cur]={a,b:Math.max(a,b)};held=null;rPass();return}
+document.addEventListener("change",e=>{if((e.target.id==="pka"||e.target.id==="pkb")&&cur){setPick(+$("pka").value,+$("pkb").value,e.target.id.slice(-1));return}
   if(e.target.id==="upto"&&cur)patch(get(cur),{upto:+e.target.value||null})});
+document.addEventListener("input",e=>{if((e.target.id==="sla"||e.target.id==="slb")&&cur)setPick(+$("sla").value,+$("slb").value,e.target.id.slice(-1))});
+/* tapping the bar moves the nearest handle there */
+document.addEventListener("click",e=>{const s=e.target.closest?.("#sl");if(!s||e.target.tagName==="INPUT"||!cur)return;const c=get(cur),q=s.getBoundingClientRect(),t=Math.min(1,Math.max(0,(e.clientX-q.left-15)/(q.width-30))),v=vfrom(c)+Math.round(t*(nverses(c)-1)),{a,b}=range(c);
+  if(v<a||v<=b&&v-a<b-v)setPick(v,b,"a");else setPick(a,v,"b")});
 $("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg").textContent="";rRec();follow()});
 $("back").addEventListener("click",()=>go(cameFrom));
 $("find").addEventListener("input",rLib);$("sort").addEventListener("change",rLib);
