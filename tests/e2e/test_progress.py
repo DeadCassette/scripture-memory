@@ -50,6 +50,18 @@ try:
     q=g.locator('#sl').bounding_box();g.mouse.click(q['x']+15+(q['width']-30)*2/6,q['y']+24);ok('tapping the bar moves the nearest handle',g.input_value('#pka')=='3');g.focus('#slb');g.keyboard.press('Home');ok('it works from the keyboard',(g.input_value('#pka'),g.input_value('#pkb'))==('1','1'))
     g.click('[data-a=pkall]');g.click('[data-a=recnew]');g.fill('#rt',talk(1,2,3,4,5,6,7));g.click('#rchk');g.wait_for_timeout(80);ok('the whole passage can be graded','Save grade: Easy' in g.inner_text('#tres'),g.inner_text('#tres'))
     g.click('[data-a=recnew]');g.fill('#rt','what is the weather like in new york today');g.click('#rchk');ok('unrelated words are refused',"doesn't sound like" in g.inner_text('#rmsg'))
+    # verse timers
+    put=lambda prac,extra='':g.evaluate('([p,x])=>{const c=Store.get("chapters/jude-1"),d=n=>addD(now(),-n);Store.put("chapters/jude-1",{...c,hist:[],last:null,s:null,miss:{},prac:p.map(([n,ok,no])=>({d:d(n),ok,no}))})}',[prac,extra])
+    H=lambda v:g.evaluate('v=>{const o=health(get("jude-1")).get(v);return o?[o.n,diff(now(),o.due),Math.round(o.left*100)]:null}',v)
+    for n,(runs,gap) in enumerate([([0],1),([1,0],3),([2,1,0],7),([3,2,1,0],14),([4,3,2,1,0],30),([9,8,7,6,5,4,3,2,1,0],30)]):
+        put([[d,[1],[]] for d in runs]);ok(f'right on {len(runs)} day(s) lasts {gap}',H(1)==[len(runs),gap,100],H(1))
+    put([[1,[1],[]]]);ok('a one-day verse is due the next day',H(1)==[1,0,0])
+    put([[5,[1,2],[]],[3,[2],[1]],[1,[1,2],[]]]);ok('a slip starts it over',H(1)==[1,0,0] and H(2)==[3,6,86],(H(1),H(2)))
+    put([[20,[1,2,3],[]],[2,[4,5],[]],[1,[4,5],[]],[0,[6],[]]]);go('library');go('p-jude-1');t=g.inner_text('#phead');ok('header says what needs a refresh','6 of 25 verses word-perfect. 3 need a refresh' in t,t)
+    ok('faded and fresh look different',g.locator('.vc.ok.old').count()==3 and g.locator('.vc.ok').count()==6 and g.locator('.vc >> nth=3').locator('.pips .f').count()==2);g.evaluate('document.querySelector("#grid").scrollIntoView()');g.screenshot(path='/tmp/h1.png')
+    g.click('[data-full="4"]');ok('Full shows the details','Word-perfect on 2 days' in g.inner_text('#vfull') and 'Fresh until' in g.inner_text('#vfull'));g.click('#vfull button')
+    g.click('[data-a=stale]');ok('refresh drills only those','of 3' in g.inner_text('#tpos'));g.keyboard.type(keys*3);g.wait_for_timeout(80);ok('refreshing brings them back',g.locator('.vc.old').count()==0 and H(1)==[2,3,100],H(1))
+    go('progress');ok('progress counts them','verses to refresh' in g.inner_text('#figs'))
     ok('fits on a phone',all((go(h),g.evaluate('document.documentElement.scrollWidth<=innerWidth'))[1] for h in('library','progress','p-jude-1')));ok('no page errors',not errs,errs)
     # an open app picks up a new version by itself
     sw=here+'/../../public/sw.js';old=open(sw).read()

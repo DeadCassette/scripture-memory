@@ -13,6 +13,7 @@ Rules
 - Everything except signing in and groups must work offline.
 - There is no built-in microphone, on purpose. People dictate into the text box with their own voice-to-text, and `checkSpeech` matches the words to verses, starting and stopping anywhere.
 - Points and streaks are worked out from each passage's `hist` (graded reviews) and `prac` (verses practiced each day), never stored, so undo and syncing stay right.
+- Each verse stays fresh for 1, 3, 7, 14, then 30 days as it is word-perfect on 1 to 5+ different days (`health` in `app.js`). A slip resets it. Fading never removes points or progress.
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
 - Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
