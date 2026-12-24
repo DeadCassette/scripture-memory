@@ -18,8 +18,9 @@ Rules
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
 - Covering every verse on the same day, over any number of runs, also earns a grade (`dayPass`, saved as `by:"parts"`). It uses the latest try at each verse and tops out at Good.
 - Replace text in My New Testament overwrites library chapters too, but only after showing which verses would read differently. Progress is kept.
+- Phones are used both ways up. Pin nothing to a screen edge without `--gl`, `--gr` or `--low` in `styles.css`, which keep clear of the notch, the home bar and Netlify's free plan badge (it can't be turned off on this account's plan if the setting is locked, so leave room for it rather than hiding it).
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
-- Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py`, `python3 tests/e2e/test_newtestament.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
+- Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py`, `python3 tests/e2e/test_newtestament.py`, `python3 tests/e2e/test_iphone.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
 
 - The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so changes collect on the `next` branch (free) and go to `main` together, once a day at most, when the owner says to push.
 

@@ -181,7 +181,10 @@ function rGrid(){
     const off=!test&&(v<rg.a||v>rg.b),cls=(off?" out":"")+(test||rec?(m!=null?(m===0?" ok":m<3?" meh":" bad"):"")+(test?.v===v?" cur":""):c.miss?.[v]?(c.miss[v]<3?" meh":" bad"):kn.has(v)?(kn.get(v).left>0?" ok":" ok old"):""),hv=kn.get(v),lv=hv?Math.min(hv.n,5):0;
     return`<div class="vc${on?" on":""}${cls}"><button type="button" class="hit" data-v="${v}" aria-label="Verse ${v}${hv?`, level ${lv} of 5, ${hv.left>0?"fresh until "+fmt(hv.due):"needs a refresh"}`:""}${on?", hide hint":""}">${v}</button>${hv?`<span class="pips" aria-hidden="true">${[1,2,3,4,5].map(x=>`<i${x<=lv?` class="f"`:""}></i>`).join("")}</span><span class="hp${hv.left<=.34?" low":""}" aria-hidden="true"><i style="width:${Math.max(hv.left,0)*100}%"></i></span>`:""}${on?`<span class="hl">${esc(fl(t))}</span>`:""}${t?`<button type="button" class="fw" data-full="${v}" aria-label="Show all of verse ${v}">Full</button>`:""}</div>`}).join("");
 }
-function rFull(){const c=get(cur),t=c&&full?vs(cur)[full-vfrom(c)]:"";$("vfull").hidden=!t;const hv=t&&health(c).get(full);$("vfull").innerHTML=t?`<b>${full}</b> ${esc(t)}<br>${hv?`<span class="sm">Word-perfect on ${plural(hv.n,"day")}, last ${hv.last===now()?"today":"on "+fmt(hv.last)}. ${hv.left>0?"Fresh until "+fmt(hv.due):"Ready for a refresh"}.</span><br>`:""}<button type="button" data-full="0">Close</button>`:""}
+function rFull(tap){const c=get(cur),t=c&&full?vs(cur)[full-vfrom(c)]:"";$("vfull").hidden=!t;const hv=t&&health(c).get(full);$("vfull").innerHTML=t?`<button type="button" data-full="0">Close</button><b>${full}</b> ${esc(t)}<br>${hv?`<span class="sm">Word-perfect on ${plural(hv.n,"day")}, last ${hv.last===now()?"today":"on "+fmt(hv.last)}. ${hv.left>0?"Fresh until "+fmt(hv.due):"Ready for a refresh"}.</span><br>`:""}`:""
+  /* keep the verse you tapped above the panel */
+  const p=$("passage");p.style.paddingBottom=t?$("vfull").offsetHeight+"px":"";if(t&&tap){$("toast").hidden=true;const q=document.querySelector(`#grid [data-v="${full}"]`)?.parentNode?.getBoundingClientRect(),top=innerHeight-$("vfull").offsetHeight;if(q&&q.bottom>top-8)scrollBy({top:Math.min(q.bottom-top+8,q.top-8)})}
+}
 /* ---- which verses to practice: all of them unless some are picked ---- */
 const picks={};
 function range(c){const f=vfrom(c),l=f+nverses(c)-1,p=picks[c.id]||{a:f,b:c.status==="learning"&&c.upto?c.upto:l},a=Math.min(Math.max(p.a,f),l);return{a,b:Math.min(Math.max(p.b,a),l)}}
@@ -362,7 +365,7 @@ document.addEventListener("click",async e=>{
   if(d.g){const x=get(d.id),f=grade(x,+d.g,d.by||"self");if(chk&&chk.id===d.id){f.miss=chk.miss;delete drafts[d.id]}chk=null;$("tres").hidden=true;const b0=stats();patch(x,f).then(ok=>{if(!ok)return;const s1=stats(),up=s1.level>b0.level,gain=s1.xp-b0.xp;
     toast(`${nm(x)}: ${GN[d.g]}. Next review ${fmt(addD(now(),f.s))}.${gain>0?` +${gain} points.`:""}${up?` New level: ${s1.rank[0]}!`:""}`,async()=>{D[x.coll][x.id]=x;render();await db.doc(x.coll+"/"+x.id).set(strip(x))})});return}
   if(d.slip!=null&&chk){const s=chk.slips[+d.slip];s.count=!s.count;rRes();return}
-  if(d.full!=null){full=+d.full;rFull();return}
+  if(d.full!=null){full=+d.full;rFull(true);return}
   if(d.v&&c){const v=+d.v;if(!vs(cur).length){toast("Add the text first to see hints.");return}
     if(test){if(test.list.includes(v)){delete test.res[v];test.v=v;test.w=0;test.tries=0;test.bad=new Set();skip();rGrid();rTest()}$("ti").focus({preventScroll:true});return}
     shown.has(v)?shown.delete(v):shown.add(v);rPass();return}
