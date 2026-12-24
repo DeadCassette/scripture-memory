@@ -16,14 +16,11 @@ Rules
 - Points and streaks are worked out from each passage's `hist` (graded reviews) and `prac` (verses practiced each day), never stored, so undo and syncing stay right.
 - Each verse stays fresh for 1, 3, 7, 14, then 30 days as it is word-perfect on 1 to 5+ different days (`health` in `app.js`). A slip resets it. Fading never removes points or progress.
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
+- Covering every verse on the same day, over any number of runs, also earns a grade (`dayPass`, saved as `by:"parts"`). It uses the latest try at each verse and tops out at Good.
+- Replace text in My New Testament overwrites library chapters too, but only after showing which verses would read differently. Progress is kept.
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
 - Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py`, `python3 tests/e2e/test_newtestament.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
 
 - The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so changes collect on the `next` branch (free) and go to `main` together, once a day at most, when the owner says to push.
-
-To do (agreed with the owner, not built yet)
-- Let pieces add up to a grade: when every verse of a passage has been covered on the same day, even over several runs, offer to save a grade. Same slip rules across all the pieces, topping out at Good. Easy still takes one full recitation aloud.
-- Show "Not graded yet" instead of a red 0% for a passage that has been practiced but not graded.
-- Add a Replace text button in My New Testament, because the paste box is hidden once a book is full. The owner memorized the ESV's 2016 text and needs to swap it back in where the 2025 edition changed the wording.
 
 Later: design the Today screen; password reset by email (needs an email service set up in Supabase).

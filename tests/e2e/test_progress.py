@@ -88,6 +88,17 @@ try:
     g.click('[data-full="4"]');ok('Full shows the details','Word-perfect on 2 days' in g.inner_text('#vfull') and 'Fresh until' in g.inner_text('#vfull'));g.click('#vfull button')
     g.click('[data-a=stale]');ok('refresh drills only those','of 3' in g.inner_text('#tpos'));g.keyboard.type(keys*3);g.wait_for_timeout(80);ok('refreshing brings them back',g.locator('.vc.old').count()==0 and H(1)==[2,3,100],H(1))
     go('progress');ok('progress counts them','verses to refresh' in g.inner_text('#figs'))
+    # pieces that add up to a grade
+    go('add');g.fill('#paste','Titus 1:1-7\n'+' '.join(f'{i+1} {x}' for i,x in enumerate(W)));g.select_option('#st','review');g.click('#save');g.wait_for_timeout(150)
+    ti=lambda:g.evaluate('Store.get("chapters/titus-1-1-7")');typ=lambda a,z:(g.evaluate('([a,z])=>setPick(a,z)',[a,z]),g.click('[data-a=test]'),g.keyboard.type(''.join(w[0] for x in W[a-1:z] for w in x.split())),g.wait_for_timeout(80))
+    typ(1,4);t=g.inner_text('#tres');ok('part of it asks for the rest','Cover every verse today' in t and g.locator('#tres [data-g]').count()==0,t);ok('and says it is not graded yet','Not graded yet' in g.inner_text('#phead') and '0%' not in g.inner_text('#phead'))
+    go('library');ok('the library agrees',g.evaluate('document.querySelector("[data-open=titus-1-1-7]").innerText').count('not graded yet')==1);go('p-titus-1-1-7')
+    typ(5,7);t=g.inner_text('#tres');ok('the last piece completes the day',"all 7 verses today, word-perfect" in t and 'Save grade: Good' in t,t);g.screenshot(path='/tmp/dp1.png')
+    go('library');go('p-titus-1-1-7');ok('the offer is still there later',g.is_visible('#day [data-g]') and 'recite it all aloud in one go' in g.inner_text('#day'));g.screenshot(path='/tmp/dp2.png')
+    g.evaluate('(async()=>{const c=get(cur);await patch(c,{prac:[{d:now(),ok:[1,2,3,4,5],no:[6,7]}],miss:{6:1,7:2}})})()');g.wait_for_timeout(60);ok('slips count across the pieces','with 3 slips' in g.inner_text('#day') and 'Hard' in g.inner_text('#day'),g.inner_text('#day'))
+    g.click('#day [data-g]');g.wait_for_timeout(100);ok('saving it starts reviews',ti()['by']=='parts' and ti()['hist'][-1]['g']==2 and 'graded in parts' in g.inner_text('#phead') and not g.is_visible('#day'),ti())
+    g.evaluate('delete picks[cur];rPass()');g.click('[data-a=rec]:visible');g.fill('#rt',talk(1,2,3,4,5,6,7));g.wait_for_timeout(3200);g.click('#tres [data-g]');g.wait_for_timeout(100);ok('a full recitation the same day replaces it',ti()['by']=='audio' and len(ti()['hist'])==1 and ti()['hist'][0]['g']==4,ti())
+    g.evaluate('(async()=>{const c=get(cur);await patch(c,{hist:[],last:null,s:null,by:null,prev:null,prac:[{d:addD(now(),-1),ok:[1,2,3],no:[]},{d:now(),ok:[4,5,6,7],no:[]}]})})()');g.wait_for_timeout(60);ok('different days do not add up',not g.is_visible('#day'))
     ok('fits on a phone',all((go(h),g.evaluate('document.documentElement.scrollWidth<=innerWidth'))[1] for h in('library','progress','p-jude-1')));ok('no page errors',not errs,errs)
     # an open app picks up a new version by itself
     sw=here+'/../../public/sw.js';old=open(sw).read()

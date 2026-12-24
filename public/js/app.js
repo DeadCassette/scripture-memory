@@ -20,14 +20,15 @@ const active=c=>!c.status;
 const R=c=>c.last&&c.s?Math.pow(.9,Math.max(0,diff(c.last,now()))/c.s):(typeof c.r0==="number"?c.r0:.5);
 const due=c=>c.last&&c.s?addD(c.last,c.s):now();
 const col=r=>r<.4?GC[1]:r<.7?GC[2]:r<.85?GC[3]:GC[4];
-const pct=c=>`<span class="pct" style="background:${col(R(c))}">${Math.round(R(c)*100)}%</span>`;
+const ungraded=c=>!c.last&&!c.status&&(c.prac||[]).length>0;
+const pct=c=>ungraded(c)?`<span class="pct" style="background:#6b5c63">Not graded yet</span>`:`<span class="pct" style="background:${col(R(c))}">${Math.round(R(c)*100)}%</span>`;
 const dueTxt=c=>c.status==="learning"?"learning":c.status==="paused"?"paused":due(c)<=now()?"due now":"due "+fmt(due(c));
 const lastTxt=c=>!c.last?"not reviewed here yet":c.last===now()?"reviewed today":"last reviewed "+fmt(c.last);
 const pos=c=>{const i=NAMES.indexOf(c.book);return(i<0?99:i)*1e6+(c.ch||0)*1e3+(c.from||0)};
 const vs=id=>T[id]?.verses||[],vfrom=c=>c.from||T[c.id]?.from||1;
 const nverses=c=>vs(c.id).length||(c.from?c.to-c.from+1:count(c.book,c.ch));
 
-const BY={audio:"graded by audio",type:"graded by typing",self:"graded by hand"},audioToday=c=>c.by==="audio"&&c.last===now();
+const BY={audio:"graded by audio",type:"graded by typing",self:"graded by hand",parts:"graded in parts"},audioToday=c=>c.by==="audio"&&c.last===now();
 function grade(c0,g,by="self"){
   const t=now();let c=c0,hist=[...(c0.hist||[])];
   if(c0.prev&&c0.prev.on===t&&c0.last===t){c={...c0,...c0.prev};hist=hist.slice(0,-1)} /* changing today's grade replaces it */
@@ -119,7 +120,7 @@ function rToday(){
   $("soon").innerHTML=next.length?`<h2>Coming up</h2>${next.map(c=>li(c,fmt(due(c)))).join("")}`:"";
 }
 /* ---- library ---- */
-const tile=(c,l)=>`<button type="button" class="t${c.status?" off":""}" data-open="${esc(c.id)}"${c.status?"":` style="background:${col(R(c))}"`}><b>${esc(l)}</b><span>${c.status?dueTxt(c):!c.last&&known(c).size?"not graded yet":Math.round(R(c)*100)+"% · "+dueTxt(c)}</span>${known(c).size&&known(c).size<nreal(c)?`<span>${known(c).size} of ${plural(nreal(c),"verse")}</span><i class="tb">${vbar(c)}</i>`:""}${stale(c).length?`<span>${stale(c).length} to refresh</span>`:""}${vs(c.id).length?"":"<span>Add text</span>"}</button>`;
+const tile=(c,l)=>`<button type="button" class="t${c.status?" off":""}" data-open="${esc(c.id)}"${c.status?"":` style="background:${ungraded(c)?"#6b5c63":col(R(c))}"`}><b>${esc(l)}</b><span>${c.status?dueTxt(c):ungraded(c)?"not graded yet":Math.round(R(c)*100)+"% · "+dueTxt(c)}</span>${known(c).size&&(ungraded(c)||known(c).size<nreal(c))?`<span>${known(c).size} of ${plural(nreal(c),"verse")}</span><i class="tb">${vbar(c)}</i>`:""}${stale(c).length?`<span>${stale(c).length} to refresh</span>`:""}${vs(c.id).length?"":"<span>Add text</span>"}</button>`;
 const welcome=()=>`<article class="q wel"><h2>Welcome</h2><ol><li>Paste a book of the New Testament once, or any passage you like, and pick the chapters you want to learn.</li><li>Learn it with first-letter hints, then recite it aloud or type it to get a grade.</li><li>Come back when a passage is due. The better you know it, the longer the wait.</li></ol><a href="#add"><button type="button" class="pri">Add your first passage</button></a><small>${Account.on?`Used this before? <a href="#account">Sign in</a> to bring your library here.`:"Your library is private and saved on this device. Have a backup? Load it at the bottom of Progress."}</small></article>`;
 function rLib(){
   const none=loaded&&!all().length;$("lvl").innerHTML=loaded&&!none?lvl(stats()):"";$("wel").innerHTML=none?welcome():"";$("libtools").hidden=none;document.querySelector("#library .lg").hidden=none;if(none){$("books").innerHTML="";return}
@@ -169,10 +170,10 @@ function rPass(){
   const weak=Object.keys(c.miss||{}).length;
   $("pctl").innerHTML=!tx.length?`<div class="empty" style="flex:1 1 100%;display:grid;gap:12px;justify-items:start">Paste the text once to turn on hints and the typing test.<button type="button" class="pri" data-a="edit">Add text</button></div>`
     :test?"":rec?pickBar(c):pickBar(c)+`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${stale(c).length?`<button type="button" data-a="stale">Refresh ${plural(stale(c).length,"verse")}</button>`:""}${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
-  $("pgrade").innerHTML=test||rec?"":tx.length?`<p class="sm mute">Recite the whole passage aloud for the grade that counts most. The typing test can grade it too, up to Good.</p>`:`<h2>Grade it by hand</h2>${gb(c)}`;
+  $("pgrade").innerHTML=test||rec?"":tx.length?`<p class="sm mute">Recite the whole passage aloud for the grade that counts most. The typing test, or covering every verse in one day, can grade it up to Good.</p>`:`<h2>Grade it by hand</h2>${gb(c)}`;
   $("pset").innerHTML=(L&&tx.length?`<label class="sm">Learned through verse <select id="upto"><option value="0">none</option>${tx.map((_,i)=>`<option${c.upto===vfrom(c)+i?" selected":""}>${vfrom(c)+i}</option>`).join("")}</select></label>`:"")
     +`${tx.length?`<button type="button" data-a="edit">Edit text</button>`:""}<button type="button" data-a="st-learning"${L?" hidden":""}>Move to learning</button><button type="button" data-a="st-paused"${c.status==="paused"?" hidden":""}>Pause reviews</button><button type="button" data-a="st-"${c.status?"":" hidden"}>Put in review</button><button type="button" data-a="del">Remove</button>${tx.length?`<div style="flex:1 1 100%;display:grid;gap:8px"><b class="sm">Grade by hand</b>${gb(c)}</div>`:""}`;
-  showPick();rGrid();rFull();$("key").hidden=!health(c).size;
+  rDay();showPick();rGrid();rFull();$("key").hidden=!health(c).size;
 }
 function rGrid(){
   const c=get(cur);if(!c)return;const tx=vs(cur),f=vfrom(c),kn=health(c),rg=range(c);
@@ -228,12 +229,22 @@ function type(ch){
 function finish(){
   const c=get(cur),t=test,n=Object.keys(t.res).length,m=Object.values(t.res).reduce((a,b)=>a+b,0);
   const g=Math.min(3,suggest(c,m,n)),part=t.only||n<vs(cur).filter(Boolean).length;
-  end();held=null;
+  end();held=null;bank(t);
   const V=Object.keys(t.res).map(Number).sort((x,y)=>x-y);
-  $("tres").hidden=false;$("tres").innerHTML=doneMark(V,t.res,t.only?"Drill complete":V.length>1?`Verses ${V[0]}–${V[V.length-1]} complete`:`Verse ${V[0]} complete`)+`<h2>${m?plural(m,"missed word"):"Word-perfect"} in ${plural(n,"verse")}</h2><p>${part?"Saved to your progress. Type or recite the whole passage to grade it.":audioToday(c)?"Today's audio grade stands, so this one is just practice.":saveBtn(c,g,"type")}</p>`;
-  $("tres").scrollIntoView({block:"start"});bank(t);
+  $("tres").hidden=false;$("tres").innerHTML=doneMark(V,t.res,t.only?"Drill complete":V.length>1?`Verses ${V[0]}–${V[V.length-1]} complete`:`Verse ${V[0]} complete`)+`<h2>${m?plural(m,"missed word"):"Word-perfect"} in ${plural(n,"verse")}</h2><p>${part?dayPass(get(cur))?"Saved to your progress."+dayAdd(get(cur)):"Saved to your progress. Cover every verse today to get a grade.":audioToday(c)?"Today's audio grade stands, so this one is just practice.":saveBtn(c,g,"type")}</p>`;
+  rDay();$("tres").scrollIntoView({block:"start"});
 }
 function end(){test=null;$("tp").hidden=true;$("ti").blur();rPass()}
+/* every verse covered today, over any number of runs, adds up to a grade. The latest try at each verse counts.
+   It tops out at Good, because a chapter in pieces is easier than in one go. */
+function dayPass(c){
+  if(!c||c.last===now()||c.status==="paused")return null;const x=(c.prac||[]).find(p=>p.d===now()),V=vs(c.id).map((t,i)=>t?vfrom(c)+i:0).filter(Boolean);if(!x||!V.length)return null;
+  const no=new Set(x.no),did=new Set([...x.ok,...x.no]);if(!V.every(v=>did.has(v)))return null;
+  const m=V.reduce((s,v)=>s+(no.has(v)?Math.max(1,c.miss?.[v]||1):0),0);return{n:V.length,m,g:Math.min(3,suggest(c,m,V.length))};
+}
+const dayTxt=(c,p)=>`You've been through ${p.n===1?"this verse":`all ${p.n} verses`} today, ${p.m?`with ${plural(p.m,"slip")}`:"word-perfect"}.`;
+const dayAdd=c=>{const p=dayPass(c);return p?`</p><p><b>${dayTxt(c,p)}</b><br>${saveBtn(c,p.g,"parts")}`:""};
+function rDay(){const c=get(cur),p=!test&&!rec&&$("tres").hidden&&dayPass(c),el=$("day");el.hidden=!p;if(p)el.innerHTML=`<b>${dayTxt(c,p)}</b><span class="sm mute">That adds up to a grade.${p.g===3?" For Easy, recite it all aloud in one go.":""}</span><div>${saveBtn(c,p.g,"parts")}</div>`}
 /* save the finished verses of a typing test, complete or not */
 function bank(t){
   const c=get(t.id),vsd=Object.keys(t.res).map(Number);if(!c||!vsd.length)return null;const miss={...(c.miss||{})};
@@ -243,7 +254,7 @@ function bank(t){
 let held=null;
 function stopTest(){
   const t=test,c=get(cur);end();const r=bank(t);if(!r)return;held=t;const left=t.list.length-r.n,tot=vs(cur).filter(Boolean).length-r.n;
-  $("tres").hidden=false;$("tres").innerHTML=`<h2>${r.m?plural(r.m,"miss").replace("misss","misses"):"Word-perfect"} in ${plural(r.n,"verse")}</h2><p>Saved to your progress. ${left?`${plural(left,"verse")} to go${tot===left?" before this can be graded":" in the ones you picked"}.`:""}</p><div class="row"><button type="button" class="pri" data-a="resume">Keep going</button></div>`;
+  $("tres").hidden=false;$("tres").innerHTML=`<h2>${r.m?plural(r.m,"miss").replace("misss","misses"):"Word-perfect"} in ${plural(r.n,"verse")}</h2><p>Saved to your progress. ${left?`${plural(left,"verse")} to go${tot===left?" before this can be graded":" in the ones you picked"}.`:""}${dayAdd(get(cur))}</p>${left?`<div class="row"><button type="button" class="pri" data-a="resume">Keep going</button></div>`:""}`;rDay();
   $("tres").scrollIntoView({block:"start"});
 }
 /* the moment a run is finished */
@@ -300,7 +311,7 @@ function check(){
   if(!fits(r)){$("rmsg").textContent=`That doesn't sound like ${whole(c)?nm(c):`the verses you picked (${range(c).a} to ${range(c).b})`}. Edit the words, or clear them and try again.`;return}
   const done=covered(r,L);closeRec();
   chk={...r,id:cur,n:Math.max(1,done.length),verses:done,goal:L.length,all:done.length===total,cutAt:r.cut?r.stop:null};
-  rPass();rRes();$("tres").hidden=false;$("tres").scrollIntoView({block:"start"});
+  rPass();rRes();$("tres").hidden=false;rDay();$("tres").scrollIntoView({block:"start"});
 }
 function rRes(){
   const c=get(chk.id),m=chk.slips.reduce((a,s)=>a+(s.count?s.w:0),0),g=chk.lost?1:suggest(c,m,chk.n),V=chk.verses;
@@ -310,7 +321,7 @@ function rRes(){
   const row=on=>chk.slips.map((s,i)=>s.count===on?li(s,i):"").join(""),yes=row(true),no=row(false),more=chk.stop||V.length<chk.goal;
   const span=V.length?(V.length>1?`verses ${V[0]}–${V[V.length-1]}`:`verse ${V[0]}`):"";
   const fin=!more&&V.length>0;
-  $("tres").innerHTML=(V.length?doneMark(V,chk.miss,fin?`${whole(c)?nm(c):span[0].toUpperCase()+span.slice(1)} complete`:""):"")+`<h2>${!V.length?"Not a full verse yet":`${m?plural(m,"slip"):"Word-perfect"} in ${span}`}</h2><p>${chk.all?saveBtn(c,g,"audio"):(V.length?"Saved to your progress. ":"")+(chk.cutAt?`Verse ${chk.cutAt} was only partly there, so it isn't counted yet. `:"")+(more?"":"That's everything you picked. ")+"Recite the whole passage to grade it."}</p>`
+  $("tres").innerHTML=(V.length?doneMark(V,chk.miss,fin?`${whole(c)?nm(c):span[0].toUpperCase()+span.slice(1)} complete`:""):"")+`<h2>${!V.length?"Not a full verse yet":`${m?plural(m,"slip"):"Word-perfect"} in ${span}`}</h2><p>${chk.all?saveBtn(c,g,"audio"):(V.length?"Saved to your progress. ":"")+(chk.cutAt?`Verse ${chk.cutAt} was only partly there, so it isn't counted yet. `:"")+(more?"":"That's everything you picked. ")+(V.length&&dayPass(get(chk.id))?dayAdd(get(chk.id)):"Cover every verse today to get a grade, or recite it all in one go.")}</p>`
     +(yes?`<h3>Slips</h3><ul class="slips">${yes}</ul>`:"")+(no?`<h3>Not counted</h3><p class="sm mute">Voice-to-text may have misheard these.</p><ul class="slips">${no}</ul>`:"")
     +(V.length?`<details class="more"${V.length<=8?" open":""}><summary>What was heard, verse by verse</summary><ol class="heard">${V.map(v=>`<li class="${chk.miss[v]?"no":"yes"}"><b>${v}</b> <span>${esc(chk.heard[v]||"(nothing heard)")}</span></li>`).join("")}</ol></details>`:"")
     +`<div class="row"><button type="button" data-a="rec">${more?"Keep reciting":"Edit the words"}</button><button type="button" data-a="recnew">Start over</button></div>`;
