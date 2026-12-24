@@ -21,4 +21,9 @@ Rules
 
 - The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so changes collect on the `next` branch (free) and go to `main` together, once a day at most, when the owner says to push.
 
-Next up: design the Today screen; password reset by email (needs an email service set up in Supabase).
+To do (agreed with the owner, not built yet)
+- Let pieces add up to a grade: when every verse of a passage has been covered on the same day, even over several runs, offer to save a grade. Same slip rules across all the pieces, topping out at Good. Easy still takes one full recitation aloud.
+- Show "Not graded yet" instead of a red 0% for a passage that has been practiced but not graded.
+- Add a Replace text button in My New Testament, because the paste box is hidden once a book is full. The owner memorized the ESV's 2016 text and needs to swap it back in where the 2025 edition changed the wording.
+
+Later: design the Today screen; password reset by email (needs an email service set up in Supabase).
