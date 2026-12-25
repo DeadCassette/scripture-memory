@@ -17,7 +17,7 @@ CHECK="""([t,r,b,l,badge])=>{const W=innerWidth,H=innerHeight,out=[],vis=e=>{con
   for(const n of e.childNodes)if(n.nodeType===3&&n.textContent.trim()){rng.selectNodeContents(n);boxes.push(...rng.getClientRects())}
   for(const q of boxes){if(q.width<2)continue;if(q.left<l-.5||q.right>W-r+.5)say('side',e,q);
    if(fixed(e)&&!e.closest('#vfull,nav')&&(q.bottom>H+.5))say('bottom',e,q);
-   if(badge&&fixed(e)&&e.matches('button,a')&&q.right>W-193&&q.bottom>H-56&&q.left<W-18&&q.top<H-18)say('badge',e,q);
+   if(badge&&fixed(e)&&e.matches('button,a')&&q.right>W-193&&q.bottom>H-56&&q.left<W-18&&q.top<H-18&&!(e.closest('dialog[open]')&&[.1,.5,.9].every(k=>[.1,.5,.9].every(j=>e.contains(document.elementFromPoint(q.left+q.width*k,q.top+q.height*j))))))say('badge',e,q);
    if(e.closest('nav')&&getComputedStyle(e.closest('nav')).flexDirection==='row'&&q.bottom>H-b+.5)say('home bar',e,q)}
   if(e.matches('.vc')){const c=e.getBoundingClientRect();for(const h of e.querySelectorAll('.hl,.pips,.hp,button'))for(const q of(h.matches('.hl')?(rng.selectNodeContents(h),[...rng.getClientRects()]):[h.getBoundingClientRect()]))if(q.left<c.left-.5||q.right>c.right+.5||q.bottom>c.bottom+.5)say('spills out of its box',h,q)}
   if(e.matches('button,.t,.pct')&&e.scrollWidth>e.clientWidth+1)say('text cut',e,e.getBoundingClientRect())}
@@ -54,7 +54,10 @@ try:
           g.click('[data-a=test]');g.keyboard.type('owad');g.wait_for_timeout(40);look('typing');g.evaluate('scrollTo(0,500)');q=g.evaluate('$("tp").getBoundingClientRect().top')
           if q<ins['top']-.5:bad.append((tag,'typing test behind the clock',q));print('FAIL',tag,'typing test behind the clock',q)
           g.click('[data-a=endtest]');g.click('[data-a=rec]:visible');look('recite');g.fill('#rt',(' '+line)*3);g.wait_for_timeout(600);look('reciting');g.click('#rchk');g.wait_for_timeout(80);look('result')
-          g.evaluate('document.querySelector("#pset").closest("details").open=true');look('settings');go('library');look('library',True);go('progress');look('progress',True)
+          g.evaluate('document.querySelector("#pset").closest("details").open=true');look('settings');go('library');look('library',True)
+          g.click('#books .dots');g.select_option('#opw','own');g.select_option('#opl','own');g.fill('#opt2','A twenty letter lab');g.wait_for_timeout(60);look('options',True);q=g.evaluate('(()=>{const e=$("opt");e.scrollTo(0,1e5);const a=e.getBoundingClientRect(),b=e.querySelector(".pri").getBoundingClientRect();return[a.top,a.bottom,b.bottom]})()')
+          if q[0]<ins['top'] or q[1]>H-ins['bottom'] or q[2]>q[1]:bad.append((tag,'options off screen',q));print('FAIL',tag,'options off screen',q)
+          g.click('#optf .pri');g.wait_for_timeout(80);look('labelled library');go('progress');look('progress',True)
           for y in(140,333,620):
               g.evaluate('y=>scrollTo(0,y)',y);under=g.evaluate('t=>t?[.1,.3,.5,.7,.9].flatMap(x=>[.2,.6,.95].map(k=>document.elementFromPoint(innerWidth*x,t*k))).filter(e=>e&&e!==document.body&&e!==document.documentElement).length:0',ins['top'])
               if under:bad.append((tag,'page shows behind the clock'));print('FAIL',tag,'page shows behind the clock',y,under)

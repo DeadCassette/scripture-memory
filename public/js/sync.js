@@ -14,7 +14,8 @@ function mergeDoc(key,mine,theirs,firstTime){
   const hist=Object.values(days).sort((x,y)=>x.d<y.d?-1:1),pr={};
   for(const x of[...(l.prac||[]),...(w.prac||[])]){const o=pr[x.d]||{ok:[],no:[]},ok=[...new Set([...o.ok,...x.ok])];const all=[o.all,x.all].filter(n=>n!=null);pr[x.d]={d:x.d,ok:ok.sort((a,b)=>a-b),no:[...new Set([...o.no,...x.no])].filter(v=>!ok.includes(v)).sort((a,b)=>a-b),...(all.length?{all:Math.min(...all)}:{})}}
   const prac=Object.values(pr).sort((x,y)=>x.d<y.d?-1:1);
-  return{...w,...(prac.length?{prac}:{}),hist,reps:Math.max(w.reps||0,l.reps||0,hist.length)};
+  const label=w.label??l.label; /* a label survives a newer review on another device */
+  return{...w,...(label!=null?{label}:{}),...(prac.length?{prac}:{}),hist,reps:Math.max(w.reps||0,l.reps||0,hist.length)};
 }
 function makeSync(rpc,uid,onState){
   let busy=false,again=false,dead=false;

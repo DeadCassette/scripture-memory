@@ -32,7 +32,10 @@ nav a[aria-current]{background:var(--wine);color:#fff}
 .li{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:10px}
 .t{border:0;text-align:left;display:grid;gap:2px;align-content:start;padding:10px 12px;border-radius:12px;color:#fff;min-height:80px}
-.t b{font-weight:600;font-size:16px;line-height:1.25}.t span{font-size:13px}
+.tw{position:relative;display:grid}.tw .t{padding:10px 10px 10px 11px}.tw .t b{padding-right:9px}.dots{position:absolute;top:0;right:0;width:40px;height:40px;min-height:0;padding:12px 8px 0 0;border:0;background:none;color:#fff;display:flex;justify-content:flex-end;align-items:flex-start}.dots svg{fill:currentColor}.t.off+.dots{color:var(--ink)}
+.t .lab{justify-self:start;margin-top:4px;padding:1px 8px;border-radius:99px;background:#00000040;font-size:12px;font-weight:600;overflow-wrap:anywhere}.t.off .lab{background:var(--line)}
+#opt{width:min(420px,calc(100vw - var(--gl) - var(--gr)));max-height:calc(100dvh - var(--st) - var(--sb) - 24px);overflow:auto;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);padding:20px}#opt::backdrop{background:#0009}#opt form{display:grid;gap:14px}#opt .f>:is(input,select){width:100%}#opt .row .f{flex:1 1 110px}
+.t b{font-weight:600;font-size:15px;line-height:1.25}.t span{font-size:13px}
 .t.off{background:var(--card);color:var(--ink);border:1px dashed var(--mute)}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .empty{border:1px dashed var(--mute);border-radius:14px;padding:18px;color:var(--mute)}
