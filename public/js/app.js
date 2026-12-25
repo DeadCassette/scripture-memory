@@ -161,17 +161,16 @@ function rLib(){
   const sec=(h,a,l)=>`<section><div class="row sp"><h2>${esc(h)}</h2><span class="mute sm">${avg(a)}</span></div><div class="tiles">${a.map(c=>tile(c,l(c))).join("")}</div></section>`;
   $("books").innerHTML=Object.keys(by).map(b=>sec(b,by[b],c=>c.from?c.ch+":"+c.from+"–"+c.to:"Chapter "+c.ch)).join("")+(v.length?sec("Single verses",v,nm):"");
 }
-/* ---- the three dots: pick the next review date, and a label ---- */
-const LABELS=["Easy","Medium","Hard"],WHEN=[[1,"Tomorrow"],[3,"In 3 days"],[7,"In 1 week"],[14,"In 2 weeks"],[21,"In 3 weeks"],[30,"In 1 month"]];
+/* ---- the three dots: pick the next review date, and how well you feel you know it ---- */
+const MASTERY=["Planted","Sprouting","Rooted","Fruitful"],WHEN=[[1,"Tomorrow"],[3,"In 3 days"],[7,"In 1 week"],[14,"In 2 weeks"],[21,"In 3 weeks"],[30,"In 1 month"]];
 let optId=null;
 function openOpt(id){
   const c=get(id),auto=due({...c,next:null}),day=d=>d<=now()?"due now":fmt(d),o=(v,t,s)=>`<option value="${esc(v)}"${s?" selected":""}>${esc(t)}</option>`;optId=id;
-  const own=[...new Set([...LABELS,...all().map(x=>x.label).filter(Boolean)])];
   $("opt").innerHTML=`<form id="optf"><h2>${esc(nm(c))}</h2>`+(c.status?`<p class="sm mute">${c.status==="paused"?"Reviews are paused, so there's no next date to set.":"You're still learning this, so it isn't on the schedule yet. Grade it once and you can set a date."}</p>`
     :`<label class="f">Next review<select id="opw">${o("","Automatic ("+day(auto)+")",!c.next)}${c.next?o("keep","Your date ("+day(c.next)+")",true):""}${WHEN.map(([n,t])=>o(n,t)).join("")}${o("own","Custom…")}</select></label>
     <div class="row" id="opc" hidden><label class="f">How many<input id="opn" type="number" inputmode="numeric" min="1" max="365" value="10"></label><label class="f">Unit<select id="opu"><option value="1">Days</option><option value="7">Weeks</option></select></label></div><p id="opt1" class="sm mute" role="status"></p>`)
-    +`<label class="f">Label<select id="opl">${o("","No label",!c.label)}${own.map(l=>o("="+l,l,l===c.label)).join("")}${o("own","Write your own…")}</select></label><label class="f" id="oplb" hidden>Your label<input id="opt2" maxlength="20" autocomplete="off" placeholder="e.g. For small group"></label>
-    <div class="row"><button class="pri">Save</button><button type="button" data-optx>Cancel</button></div></form>`;
+    +`<label class="f">Mastery<select id="opl">${o("","Not set",!c.label)}${MASTERY.map(l=>o(l,l,l===c.label)).join("")}</select></label>
+    <div class="row foot"><button class="pri">Save</button><button type="button" data-optx>Cancel</button></div></form>`;
   optSay();$("opt").showModal();
 }
 /* the date picked in the form: a day, null for automatic, or undefined if the number isn't usable */
@@ -179,15 +178,14 @@ function optDate(){const w=$("opw")?.value,n=+$("opn")?.value*+$("opu")?.value;r
 function optSay(){
   if($("opw")){$("opc").hidden=$("opw").value!=="own";$("opn").max=$("opu").value==="7"?52:365;const d=optDate();
     $("opt1").textContent=d===undefined?"Pick up to 365 days or 52 weeks.":d===null?"The app sets the date from how your reviews go.":`Due ${parse(d).toLocaleDateString([],{weekday:"long",month:"short",day:"numeric",year:"numeric"})}. After that review, the date is automatic again.`}
-  $("oplb").hidden=$("opl").value!=="own";
 }
 $("opt").addEventListener("input",optSay);
-$("opt").addEventListener("change",e=>{optSay();if(e.target.value==="own")$(e.target.id==="opw"?"opn":"opt2").focus()});
+$("opt").addEventListener("change",e=>{optSay();if(e.target.value==="own")$("opn").focus()});
 $("opt").addEventListener("click",e=>{if(e.target===$("opt")||e.target.closest("[data-optx]"))$("opt").close()});
 $("opt").addEventListener("close",()=>document.querySelector(`main:not([hidden]) [data-opt="${optId}"]`)?.focus({preventScroll:true}));
 $("opt").addEventListener("submit",e=>{
   e.preventDefault();const c=get(optId),d=$("opw")?optDate():c?.next||null;if(!c){$("opt").close();return}if(d===undefined){$("opn").focus();return}
-  const l=$("opl").value,label=l==="own"?$("opt2").value.trim():l.slice(1);$("opt").close();
+  const label=$("opl").value;$("opt").close();
   if(d!==(c.next||null)||label!==(c.label||""))patch(c,{next:d,label},d&&d!==c.next?`${nm(c)} is due ${fmt(d)}.`:"Saved.");
 });
 /* ---- add ---- */
@@ -227,7 +225,7 @@ function rPass(){
     :test?"":rec?pickBar(c):pickBar(c)+`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${stale(c).length?`<button type="button" data-a="stale">Refresh ${plural(stale(c).length,"verse")}</button>`:""}${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
   $("pgrade").innerHTML=test||rec?"":tx.length?`<p class="sm mute">Recite the whole passage aloud for the grade that counts most. The typing test, or covering every verse in one day, can grade it up to Good.</p>`:`<h2>Grade it by hand</h2>${gb(c)}`;
   $("pset").innerHTML=(L&&tx.length?`<label class="sm">Learned through verse <select id="upto"><option value="0">none</option>${tx.map((_,i)=>`<option${c.upto===vfrom(c)+i?" selected":""}>${vfrom(c)+i}</option>`).join("")}</select></label>`:"")
-    +`${tx.length?`<button type="button" data-a="edit">Edit text</button>`:""}<button type="button" data-opt="${esc(c.id)}">Next review and label</button><button type="button" data-a="st-learning"${L?" hidden":""}>Move to learning</button><button type="button" data-a="st-paused"${c.status==="paused"?" hidden":""}>Pause reviews</button><button type="button" data-a="st-"${c.status?"":" hidden"}>Put in review</button><button type="button" data-a="del">Remove</button>${tx.length?`<div style="flex:1 1 100%;display:grid;gap:8px"><b class="sm">Grade by hand</b>${gb(c)}</div>`:""}`;
+    +`${tx.length?`<button type="button" data-a="edit">Edit text</button>`:""}<button type="button" data-opt="${esc(c.id)}">Next review and mastery</button><button type="button" data-a="st-learning"${L?" hidden":""}>Move to learning</button><button type="button" data-a="st-paused"${c.status==="paused"?" hidden":""}>Pause reviews</button><button type="button" data-a="st-"${c.status?"":" hidden"}>Put in review</button><button type="button" data-a="del">Remove</button>${tx.length?`<div style="flex:1 1 100%;display:grid;gap:8px"><b class="sm">Grade by hand</b>${gb(c)}</div>`:""}`;
   rDay();showPick();rGrid();rFull();$("key").hidden=!health(c).size;
 }
 function rGrid(){
