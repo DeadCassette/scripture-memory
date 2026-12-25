@@ -128,6 +128,14 @@ begin
   delete from public.scores where user_id = who and not exists (select 1 from public.group_members where user_id = who);
 end $$;
 
+-- Only the person who runs the group can rename it.
+create or replace function public.rename_group(gid uuid, new_name text)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update public.groups set name = trim(new_name) where id = gid and owner = auth.uid();
+  if not found then raise exception 'not allowed'; end if;
+end $$;
+
 create or replace function public.set_score(score jsonb)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := auth.uid();
@@ -164,6 +172,6 @@ begin
 end $$;
 
 revoke execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
-  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.set_score(jsonb), public.my_groups(date) from public, anon;
+  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date) from public, anon;
 grant  execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
-  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.set_score(jsonb), public.my_groups(date) to authenticated;
+  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date) to authenticated;
