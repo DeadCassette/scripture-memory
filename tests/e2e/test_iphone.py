@@ -51,9 +51,14 @@ try:
               if c[1]>c[2]+1 and c[1]-c[0]<c[2]:bad.append((tag,v,'panel covers the verse',c));print('FAIL',tag,v,'panel covers the verse',c)
               if c[3]>H-ins['bottom'] or c[4]>W-ins['right']:bad.append((tag,v,'close button',c));print('FAIL',tag,v,'close button',c)
               g.click('#vfull button')
-          g.click('[data-a=test]');g.keyboard.type('owad');g.wait_for_timeout(40);look('typing');g.click('[data-a=endtest]');g.click('[data-a=rec]:visible');look('recite');g.fill('#rt',(' '+line)*3);g.wait_for_timeout(600);look('reciting');g.click('#rchk');g.wait_for_timeout(80);look('result')
-          g.evaluate('document.querySelector("#pset").closest("details").open=true');look('settings');go('library');look('library',True);go('progress');look('progress')
-          go('friends');g.wait_for_timeout(250);g.click('[data-fr=new]');g.fill('#frgroup','Tuesday evening small group at church');g.fill('#frname','Bartholomew Longfellow-Smith');g.click('#frf button');g.wait_for_timeout(450);look('friends',badge);g.click('[data-fr=manage]');look('friends manage')
+          g.click('[data-a=test]');g.keyboard.type('owad');g.wait_for_timeout(40);look('typing');g.evaluate('scrollTo(0,500)');q=g.evaluate('$("tp").getBoundingClientRect().top')
+          if q<ins['top']-.5:bad.append((tag,'typing test behind the clock',q));print('FAIL',tag,'typing test behind the clock',q)
+          g.click('[data-a=endtest]');g.click('[data-a=rec]:visible');look('recite');g.fill('#rt',(' '+line)*3);g.wait_for_timeout(600);look('reciting');g.click('#rchk');g.wait_for_timeout(80);look('result')
+          g.evaluate('document.querySelector("#pset").closest("details").open=true');look('settings');go('library');look('library',True);go('progress');look('progress',True)
+          for y in(140,333,620):
+              g.evaluate('y=>scrollTo(0,y)',y);under=g.evaluate('t=>t?[.1,.3,.5,.7,.9].flatMap(x=>[.2,.6,.95].map(k=>document.elementFromPoint(innerWidth*x,t*k))).filter(e=>e&&e!==document.body&&e!==document.documentElement).length:0',ins['top'])
+              if under:bad.append((tag,'page shows behind the clock'));print('FAIL',tag,'page shows behind the clock',y,under)
+          go('friends');g.wait_for_timeout(250);g.click('[data-fr=new]');g.fill('#frgroup','Tuesday evening small group at church');g.fill('#frname','Bartholomew Longfellow-Smith');g.click('#frf button');g.wait_for_timeout(450);look('friends',badge);g.click('[data-fr=manage]');look('friends manage');g.click('.board a');g.wait_for_timeout(150);look('profile',True);g.click('[data-fr=myname]');look('profile name')
           go('add');g.click('[data-book="1 Thessalonians"]');look('container')
           # the last thing on a page can be scrolled clear of the tabs and the badge
           for k in('library','progress','account','friends'):

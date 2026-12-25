@@ -21,7 +21,7 @@ try:
     ok('it is still ungraded',not doc()['last'] and not doc()['hist'])
     g.click('[data-a=resume]');ok('keep going picks up in the same place','Verse 3' in g.inner_text('#tpos'));g.keyboard.type(keys[4:]+'zz'+keys[1:]);go('progress')
     ok('leaving mid-test keeps finished verses',doc()['prac'][0]['ok']==[1,2,3] and doc()['prac'][0]['no']==[4],doc()['prac'])
-    t=g.inner_text('#progress');ok('progress lists the passage','Jude 1' in g.inner_text('#byp') and '3 of 25 verses' in t and '3\npoints in the last 7 days' in t and '1\nday streak' in t,t[:600]);g.screenshot(path='/tmp/pg2.png')
+    t=g.inner_text('#progress');ok('progress lists the passage','Jude 1' in g.inner_text('#byp') and '3 of 25 verses' in t and '3\nverses known' in t and '1\nday streak' in t and g.locator('#figs>div').count()==3,t[:600]);g.screenshot(path='/tmp/pg2.png')
     go('library');ok('library shows it','3 of 25 verses' in g.inner_text('#books'),g.inner_text('#books'));g.screenshot(path='/tmp/pg3.png')
     go('p-jude-1');g.click('[data-a=rec]:visible');
     g.fill('#rt',' '.join([line]*6+['Oh what a day']));g.click('#rchk');g.wait_for_timeout(100)
@@ -87,7 +87,7 @@ try:
     ok('faded and fresh look different',g.locator('.vc.ok.old').count()==3 and g.locator('.vc.ok').count()==6 and g.locator('.vc >> nth=3').locator('.pips .f').count()==2);g.evaluate('document.querySelector("#grid").scrollIntoView()');g.screenshot(path='/tmp/h1.png')
     g.click('[data-full="4"]');ok('Full shows the details','Word-perfect on 2 days' in g.inner_text('#vfull') and 'Fresh until' in g.inner_text('#vfull'));g.click('#vfull button')
     g.click('[data-a=stale]');ok('refresh drills only those','of 3' in g.inner_text('#tpos'));g.keyboard.type(keys*3);g.wait_for_timeout(80);ok('refreshing brings them back',g.locator('.vc.old').count()==0 and H(1)==[2,3,100],H(1))
-    go('progress');ok('progress counts them','verses to refresh' in g.inner_text('#figs'))
+    go('progress');ok('progress counts them','to refresh' in g.inner_text('#figs'))
     # pieces that add up to a grade
     go('add');g.fill('#paste','Titus 1:1-7\n'+' '.join(f'{i+1} {x}' for i,x in enumerate(W)));g.select_option('#st','review');g.click('#save');g.wait_for_timeout(150)
     ti=lambda:g.evaluate('Store.get("chapters/titus-1-1-7")');typ=lambda a,z:(g.evaluate('([a,z])=>setPick(a,z)',[a,z]),g.click('[data-a=test]'),g.keyboard.type(''.join(w[0] for x in W[a-1:z] for w in x.split())),g.wait_for_timeout(80))

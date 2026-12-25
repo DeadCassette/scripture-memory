@@ -32,6 +32,29 @@ try:
     ok("no email or id text is shown",'@' not in t)
     C=person(390,'c@example.com',10);fr(C);C.fill('#frcode','NOPE123');C.fill('#frname','Cy');C.click('#frf button');C.wait_for_timeout(400);ok('a wrong code is explained','No group has that code' in C.inner_text('#frs'),C.inner_text('#frs'))
     C.fill('#frcode',code);C.click('#frf button');C.wait_for_timeout(600);t=fr(A);ok('the board is in points order',t.index('Ann')<t.index('Cy')<t.index('Ben') and '158 points together' in t,t)
+    # profiles
+    pf=lambda g,w:(g.evaluate('w=>location.hash="u-"+w',w),g.wait_for_timeout(350),g.inner_text('#frs'))[2]
+    fr(C);ida,idb=(A.evaluate('Account.user.id'),B.evaluate('Account.user.id'));C.click('.board a:has-text("Ann")');C.wait_for_timeout(300);t=C.inner_text('#frs')
+    ok('tapping a friend opens her profile','Ann' in t and 'Joined ' in t and '113\npoints in all' in t and '25\nverses known' in t and '1\nbest streak' in t and '1\nday practiced' in t and 'Belt of truth' in t and 'Not a word fell' in t and 'Manna' not in t and C.is_hidden('#frh'),t)
+    ok('no email or passage on it','@' not in t and 'Jude' not in t and 'Change your display name' not in t,t);C.screenshot(path='/tmp/pf-friend.png')
+    fr(A);A.click('.board a:has-text("Ann")');A.wait_for_timeout(300);m=A.inner_text('#frs')
+    ok('mine is the same page',m.split('Change your')[0].replace('You · ','').strip()==t.strip(),(m,t));A.screenshot(path='/tmp/pf-mine.png')
+    A.click('[data-fr=myname]');A.fill('#frmyn','Annie <i>');A.click('#frme button');A.wait_for_timeout(500);ok('I can change my display name','Annie <i>' in A.inner_text('#frs h1') and A.query_selector('#frmyn') is None and 'Annie <i>' in fr(C),A.inner_text('#frs'))
+    A.click('[data-fr=back]');A.wait_for_timeout(300);ok('back goes to the groups','Copy invite link' in A.inner_text('#frs') and A.is_visible('#frh'))
+    A.evaluate('Friends.rename("Ann")');A.wait_for_timeout(400);A.evaluate('location.hash="account"');A.click('text=My profile');A.wait_for_timeout(200);ok('my profile opens from Account too','← Account' in A.inner_text('#frs'))
+    ok('an unknown person is explained',"isn't in any of your groups" in pf(A,'00000000-0000-0000-0000-000000000000'))
+    # someone still on the older app, then an older database
+    q=lambda uid,s:json.loads(urllib.request.urlopen(urllib.request.Request(U+'test/sql',json.dumps(dict(role='postgres',uid='',sql=s)).encode())).read())
+    q('',f"update public.scores set total=null,best=null,days=null,badges=null where user_id='{ida}'");t=pf(C,ida);ok('a friend on the older app shows the basics','113\npoints this week' in t and 'points in all' not in t and 'Badges' not in t and 'next time Ann opens' in t,t)
+    def old(r):
+        x=r.fetch();d=x.json()
+        for grp in d:
+            for mm in grp['members']:
+                for k in('total','best','days','badges','joined'):mm.pop(k,None)
+        r.fulfill(response=x,json=d)
+    C.route('**/rpc/my_groups',old);fr(C);t=pf(C,ida);ok('profiles work before the database is updated','113\npoints this week' in t and 'Joined' not in t and 'undefined' not in t and 'null' not in t and 'next time' not in t,t);C.unroute('**/rpc/my_groups')
+    sql('authenticated',ida,"select public.set_score('{\"week\":\"2026-12-21\",\"points\":113,\"level\":2,\"streak\":1,\"verses\":25,\"total\":113,\"best\":1,\"days\":1,\"badges\":999999}')");ok('database: badges stay in range',q('',f"select badges b from public.scores where user_id='{ida}'")[0]['b']<4096)
+    fr(A);fr(C)
     A.screenshot(path='/tmp/fr-desk.png');fr(C);C.screenshot(path='/tmp/fr-phone.png');C.evaluate('location.hash="library"');C.wait_for_timeout(100);C.screenshot(path='/tmp/lib-phone.png')
     C.select_option('#sort','due');C.wait_for_timeout(50);ok('due first sorting','Coming up' in C.inner_text('#books'),C.inner_text('#books'))
     uid=lambda g:g.evaluate('Account.user.id');a,bb,c=uid(A),uid(B),uid(C);gid=A.evaluate('Friends.groups[0].id')

@@ -75,6 +75,8 @@ create table if not exists public.scores (
   user_id uuid primary key references auth.users (id) on delete cascade,
   week date not null, points int not null, level int not null, streak int not null, verses int not null
 );
+-- For profiles. Empty until that person next opens the app.
+alter table public.scores add column if not exists total int, add column if not exists best int, add column if not exists days int, add column if not exists badges int;
 alter table public.groups enable row level security;
 alter table public.group_members enable row level security;
 alter table public.scores enable row level security;
@@ -142,10 +144,13 @@ declare me uuid := auth.uid();
 begin
   if me is null then raise exception 'sign in first'; end if;
   if not exists (select 1 from public.group_members where user_id = me) then return; end if;
-  insert into public.scores (user_id, week, points, level, streak, verses)
+  insert into public.scores (user_id, week, points, level, streak, verses, total, best, days, badges)
   values (me, (score->>'week')::date, least(greatest((score->>'points')::int, 0), 1000000), least(greatest((score->>'level')::int, 1), 1000),
-    least(greatest((score->>'streak')::int, 0), 20000), least(greatest((score->>'verses')::int, 0), 40000))
-  on conflict (user_id) do update set week = excluded.week, points = excluded.points, level = excluded.level, streak = excluded.streak, verses = excluded.verses;
+    least(greatest((score->>'streak')::int, 0), 20000), least(greatest((score->>'verses')::int, 0), 40000),
+    case when score ? 'total' then least(greatest((score->>'total')::int, 0), 100000000) end, case when score ? 'best' then least(greatest((score->>'best')::int, 0), 20000) end,
+    case when score ? 'days' then least(greatest((score->>'days')::int, 0), 20000) end, case when score ? 'badges' then (score->>'badges')::int & 4095 end)
+  on conflict (user_id) do update set week = excluded.week, points = excluded.points, level = excluded.level, streak = excluded.streak, verses = excluded.verses,
+    total = coalesce(excluded.total, scores.total), best = coalesce(excluded.best, scores.best), days = coalesce(excluded.days, scores.days), badges = coalesce(excluded.badges, scores.badges);
 end $$;
 
 -- The groups I'm in, and how everyone in them is doing this week.
@@ -154,7 +159,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'code', g.code, 'owner', coalesce(g.owner = auth.uid(), false), 'members',
     (select jsonb_agg(jsonb_build_object('id', m.user_id, 'name', m.name, 'me', m.user_id = auth.uid(),
         'points', case when s.week >= this_week then s.points else 0 end,
-        'level', coalesce(s.level, 1), 'streak', case when s.week >= this_week - 7 then s.streak else 0 end, 'verses', coalesce(s.verses, 0)))
+        'level', coalesce(s.level, 1), 'streak', case when s.week >= this_week - 7 then s.streak else 0 end, 'verses', coalesce(s.verses, 0),
+        'total', s.total, 'best', s.best, 'days', s.days, 'badges', s.badges, 'joined', (select date_trunc('hour', u.created_at) from auth.users u where u.id = m.user_id)))
      from public.group_members m left join public.scores s on s.user_id = m.user_id where m.group_id = g.id)
   ) order by mine.joined_at), '[]'::jsonb)
   from public.group_members mine join public.groups g on g.id = mine.group_id

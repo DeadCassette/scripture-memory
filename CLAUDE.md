@@ -18,7 +18,8 @@ Rules
 - Audio outranks typing: typing tops out at Good and never replaces the same day's audio grade.
 - Covering every verse on the same day, over any number of runs, also earns a grade (`dayPass`, saved as `by:"parts"`). It uses the latest try at each verse and tops out at Good.
 - Replace text in My New Testament overwrites library chapters too, but only after showing which verses would read differently. Progress is kept.
-- Phones are used both ways up. Pin nothing to a screen edge without `--gl`, `--gr` or `--low` in `styles.css`, which keep clear of the notch, the home bar and Netlify's free plan badge (it can't be turned off on this account's plan if the setting is locked, so leave room for it rather than hiding it).
+- Phones are used both ways up. Pin nothing to a screen edge without `--gl`, `--gr` or `--low` in `styles.css`, and nothing to the top without `--st`; they keep clear of the notch, the home bar and Netlify's free plan badge (it can't be turned off on this account's plan if the setting is locked, so leave room for it rather than hiding it).
+- Profiles (`#u-<id>`, `#u-me`, in `friends.js`) look the same for everyone. Your own is worked out on the device; a friend's comes from `my_groups`. Badges are shared as one number with a bit per badge, in the order in `badges()`, so only add to the end. If a profile shares anything new, update `privacy.html` and the wording on Friends and Account.
 - Use plain, warm wording. Levels are a road through the Bible's story, not a ranking of people.
 - Before committing run `npm test`, `python3 tests/e2e/test_sync.py`, `python3 tests/e2e/test_groups.py`, `python3 tests/e2e/test_progress.py`, `python3 tests/e2e/test_newtestament.py`, `python3 tests/e2e/test_iphone.py` (need Playwright; set `CHROME` to a browser path if needed) and `npm run stamp`.
 

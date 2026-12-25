@@ -91,14 +91,19 @@ const need=l=>50*l*(l-1); /* points needed to reach level l */
 function stats(){
   const it=all(),wk=addD(now(),-6);let xp=0,week=0,reviews=0,perfect=0,audio=0,big=false;const days=new Set();
   for(const c of it)for(const{d,p,x}of log(c)){xp+=p;days.add(d);if(d>=wk)week+=p;if(!x)continue;reviews++;if(x.g===4)perfect++;if(x.by==="audio")audio++;if(x.g===4&&nverses(c)>=20)big=true}
-  let level=1;while(xp>=need(level+1))level++;
+  const level=levelOf(xp);
   const ds=[...days].sort();let best=0,run=0,pv=null,rest=null;for(const d of ds){const n=pv?diff(pv,d):0;if(n===1)run++;else if(n===2&&(!rest||diff(rest,d)>=7)){run++;rest=d}else{run=1;rest=null}best=Math.max(best,run);pv=d}
   const away=pv?diff(pv,now()):99,cur=away<=1||away===2&&(!rest||diff(rest,now())>=7)?run:0;
   const clean=it.some(c=>(c.hist||[]).some(x=>x.g===4)),back=it.some(c=>{let low=false;return(c.hist||[]).some(x=>{if(x.g<3)low=true;return low&&x.g>=3})});
   const solid=c=>!c.status&&(c.hist||[]).length&&c.hist[c.hist.length-1].g>=3,known=it.filter(solid),verses=known.reduce((s,c)=>s+nverses(c),0);
   const ch={};known.forEach(c=>{if(!c.from)(ch[c.book]=ch[c.book]||new Set()).add(c.ch)});const books=Object.keys(ch).filter(b=>ch[b].size===BOOKS.find(x=>x[0]===b)?.[1].length);
-  return{xp,week,reviews,perfect,audio,big,best,cur,clean,back,days:days.size,level,verses,books,rank:RANKS[Math.min(level,RANKS.length)-1]};
+  return{xp,week,reviews,perfect,audio,big,best,cur,clean,back,days:days.size,level,verses,books,known:it.reduce((s,c)=>s+health(c).size,0),rank:rankOf(level)};
 }
+const levelOf=xp=>{let l=1;while(xp>=need(l+1))l++;return l},rankOf=l=>RANKS[Math.min(l,RANKS.length)-1];
+/* Armor, then milestones. Friends' badges are shared as a number with one bit for each, in this order, so only ever add to the end. */
+const badges=S=>[[["Belt of truth","Earn an Easy grade by reciting aloud",S.clean],["Breastplate of righteousness","Keep a 7-day streak",S.best>=7],["Shoes of readiness","Do 10 audio reviews",S.audio>=10],["Shield of faith","Bring a passage back from Hard or Again to Good",S.back],["Helmet of salvation","Know 100 verses at Good or better",S.verses>=100],["Sword of the Spirit",S.books.length?S.books.join(", "):"Know every chapter of a book",S.books.length>0]],
+  [["Manna","Review 3 days in a row (Exodus 16:4)",S.best>=3],["Not a word fell","Earn Easy on 20 verses or more (1 Samuel 3:19)",S.big],["Berean","Review on 30 different days (Acts 17:11)",S.days>=30],["Forty days","Keep a 40-day streak (Exodus 24:18)",S.best>=40],["From the housetops","Do 50 audio reviews (Matthew 10:27)",S.audio>=50],["Stored in the heart","Know 500 verses at Good or better (Psalm 119:11)",S.verses>=500]]];
+const figs=l=>l.map(([n,t])=>`<div><b>${n}</b><span class="mute">${t}</span></div>`).join("");
 const lvl=s=>{const a=need(s.level),b=need(s.level+1);return`<div class="row sp"><b>Level ${s.level}: ${s.rank[0]}</b><span class="sm mute">${s.xp-a} of ${b-a} points to level ${s.level+1}</span></div><div class="xpb" role="img" aria-label="${Math.round((s.xp-a)/(b-a)*100)}% of the way to level ${s.level+1}"><i style="width:${(s.xp-a)/(b-a)*100}%"></i></div><span class="sm mute">${s.rank[0]} ${s.rank[1]} (${s.rank[2]}).</span>`};
 /* ---- today ----
    Hidden while its design is worked out. Set TODAY_TAB to true and add its link to the nav to bring it back. */
@@ -183,7 +188,7 @@ function rGrid(){
 }
 function rFull(tap){const c=get(cur),t=c&&full?vs(cur)[full-vfrom(c)]:"";$("vfull").hidden=!t;const hv=t&&health(c).get(full);$("vfull").innerHTML=t?`<button type="button" data-full="0">Close</button><b>${full}</b> ${esc(t)}<br>${hv?`<span class="sm">Word-perfect on ${plural(hv.n,"day")}, last ${hv.last===now()?"today":"on "+fmt(hv.last)}. ${hv.left>0?"Fresh until "+fmt(hv.due):"Ready for a refresh"}.</span><br>`:""}`:""
   /* keep the verse you tapped above the panel */
-  const p=$("passage");p.style.paddingBottom=t?$("vfull").offsetHeight+"px":"";if(t&&tap){$("toast").hidden=true;const q=document.querySelector(`#grid [data-v="${full}"]`)?.parentNode?.getBoundingClientRect(),top=innerHeight-$("vfull").offsetHeight;if(q&&q.bottom>top-8)scrollBy({top:Math.min(q.bottom-top+8,q.top-8)})}
+  const p=$("passage");p.style.paddingBottom=t?$("vfull").offsetHeight+"px":"";if(t&&tap){$("toast").hidden=true;const q=document.querySelector(`#grid [data-v="${full}"]`)?.parentNode?.getBoundingClientRect(),top=innerHeight-$("vfull").offsetHeight;if(q&&q.bottom>top-8)scrollBy({top:Math.min(q.bottom-top+8,q.top-8-parseFloat(getComputedStyle(p).paddingTop))})}
 }
 /* ---- which verses to practice: all of them unless some are picked ---- */
 const picks={};
@@ -331,30 +336,28 @@ function rRes(){
 }
 /* ---- progress ---- */
 function rProg(){
-  const it=all(),a=it.filter(active),t=now(),days=new Set(it.flatMap(c=>(c.hist||[]).map(h=>h.d)));
-  let k=0,d=days.has(t)?t:addD(t,-1);while(days.has(d)){k++;d=addD(d,-1)}
-  const fig=(n,l)=>`<div><b>${n}</b><span class="mute sm">${l}</span></div>`;
-  $("figs").innerHTML=fig(a.length?Math.round(a.reduce((s,c)=>s+R(c),0)/a.length*100)+"%":"–","average strength")+fig(a.reduce((s,c)=>s+nverses(c),0),"verses in review")+fig(a.filter(c=>R(c)>=.85).length+" of "+a.length,"passages at 85% or more")+fig(stats().cur,"day streak");
+  const a=all().filter(active),t=now(),S=stats();
+  $("figs").innerHTML=figs([[S.cur,"day streak"],[S.known,S.known===1?"verse known":"verses known"],[all().reduce((s,c)=>s+stale(c).length,0),"to refresh"]]);
   $("baktxt").textContent="Copies all your passages, text and history. "+(Account.user?"Your account already keeps a copy, so this is just an extra.":"Everything is saved only on this device, so copy a backup now and then"+(Account.on?", or make a free account to keep it safe and use it on every device.":". You can load it on another device to move your progress there."));
-  const S=stats();$("lvp").innerHTML=lvl(S);
-  $("figs").innerHTML+=fig(all().reduce((s,c)=>s+known(c).size,0),"verses word-perfect")+fig(all().reduce((s,c)=>s+stale(c).length,0),"verses to refresh")+fig(S.verses,"verses graded Good or better")+fig(S.week,"points in the last 7 days")+fig(S.reviews,"reviews")+fig(S.best,"best streak in days");
+  $("lvp").innerHTML=lvl(S);
   const card=l=>l.map(([t,d,g])=>`<div class="${g?"got":""}"><b>${t}</b>${esc(d)}${g?" · Earned":""}</div>`).join("");
   const seen=all().filter(c=>known(c).size||c.prac?.length||c.hist?.length).map(c=>({c,k:known(c).size,d:log(c).reduce((m,x)=>x.d>m?x.d:m,"")})).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:pos(a.c)-pos(b.c));
   $("byp").innerHTML=seen.length?seen.map(({c,k,d})=>`<button type="button" class="li pr" data-open="${esc(c.id)}"><span class="row sp"><b>${esc(nm(c))}</b><span class="sm mute">${k} of ${plural(nreal(c),"verse")}${stale(c).length?`, ${stale(c).length} to refresh`:""}${d?" · "+(d===now()?"today":fmt(d)):""}</span></span><span class="xpb">${vbar(c)}</span></button>`).join(""):`<p class="mute">Type or recite even one verse and it will show up here.</p>`;
-  $("arm").innerHTML=card([["Belt of truth","Earn an Easy grade by reciting aloud",S.clean],["Breastplate of righteousness","Keep a 7-day streak",S.best>=7],["Shoes of readiness","Do 10 audio reviews",S.audio>=10],["Shield of faith","Bring a passage back from Hard or Again to Good",S.back],["Helmet of salvation","Know 100 verses at Good or better",S.verses>=100],["Sword of the Spirit",S.books.length?S.books.join(", "):"Know every chapter of a book",S.books.length>0]]);
-  $("bdg").innerHTML=card([["Manna","Review 3 days in a row (Exodus 16:4)",S.best>=3],["Not a word fell","Earn Easy on 20 verses or more (1 Samuel 3:19)",S.big],["Berean","Review on 30 different days (Acts 17:11)",S.days>=30],["Forty days","Keep a 40-day streak (Exodus 24:18)",S.best>=40],["From the housetops","Do 50 audio reviews (Matthew 10:27)",S.audio>=50],["Stored in the heart","Know 500 verses at Good or better (Psalm 119:11)",S.verses>=500]]);
+  const[arm,mil]=badges(S);$("arm").innerHTML=card(arm);$("bdg").innerHTML=card(mil);
   $("road").innerHTML=RANKS.map(([n,t,r],i)=>`<li class="${i<S.level?"":"no"}"><b>${n}</b> ${esc(t)} <span class="sm mute">(${r}) · ${need(i+1)} points</span></li>`).join("");
   const n=Array(14).fill(0);a.forEach(c=>{const x=Math.max(0,diff(t,due(c)));if(x<14)n[x]++});const mx=Math.max(1,...n);
   $("bars").innerHTML=n.map((v,i)=>{const x=parse(addD(t,i));return`<div>${v||""}<i style="height:${v?Math.max(4,v/mx*120):2}px"></i>${x.getDate()}</div>`}).join("");
 }
 /* ---- routing ---- */
 const go=h=>{if(location.hash==="#"+h)route();else location.hash=h};
+let seenAt="friends"; /* the last screen, so a profile can go back to it */
 function route(){
   if(location.hash.startsWith("#join-")){Friends.invite(location.hash.slice(6));history.replaceState(null,"","#friends")}
-  const h=location.hash.slice(1),p=h.startsWith("p-"),v=p?"passage":[...(TODAY_TAB?["today"]:[]),"library","add","progress","friends","account"].includes(h)?h:HOME,id=p?h.slice(2):null;
+  const h=location.hash.slice(1),p=h.startsWith("p-"),v=p?"passage":h.startsWith("u-")?"friends":[...(TODAY_TAB?["today"]:[]),"library","add","progress","friends","account"].includes(h)?h:HOME,id=p?h.slice(2):null;
   if(id!==cur||!p){closeRec();chk=null;held=null;if(test){const t=test;test=null;bank(t)}$("tp").hidden=true;$("tres").hidden=true;shown=new Set();full=0}cur=id;
   for(const s of["today","library","add","passage","progress","friends","account"])$(s).hidden=s!==v;
   document.querySelectorAll("nav a").forEach(a=>a.hash==="#"+(p?cameFrom:v)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  Friends.view(h.startsWith("u-")?h.slice(2):"",seenAt);seenAt=v;
   render();scrollTo(0,0);if(v==="friends")Friends.load();
 }
 function render(){if(!$("today").hidden)rToday();if(!$("library").hidden)rLib();if(!$("progress").hidden)rProg();if(!$("add").hidden)rCat();if(!$("friends").hidden)rFriends();if(!$("account").hidden)rAcct();if(!$("passage").hidden&&!test)rPass()}

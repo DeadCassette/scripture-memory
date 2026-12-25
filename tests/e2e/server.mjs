@@ -1,7 +1,7 @@
 // A stand-in for Supabase: serves public/, a tiny sign-in API, and the real supabase/schema.sql on an in-memory Postgres.
 import{createServer}from"node:http";import{readFileSync,existsSync}from"node:fs";import{randomUUID}from"node:crypto";import{PGlite}from"@electric-sql/pglite";
 const root=new URL("../../",import.meta.url).pathname,port=+process.env.PORT||8130,db=new PGlite();
-await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text unique,pw text);
+await db.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text unique,pw text,created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.uid',true),'')::uuid$$;grant usage on schema auth to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;`);
 const schema=readFileSync(root+"supabase/schema.sql","utf8");await db.exec(schema);await db.exec(schema); // must be safe to run twice
 const b64=o=>Buffer.from(JSON.stringify(o)).toString("base64url"),T={".js":"text/javascript",".html":"text/html",".css":"text/css",".png":"image/png",".woff2":"font/woff2",".webmanifest":"application/manifest+json"};
@@ -12,7 +12,7 @@ createServer(async(q,r)=>{
   const out=(s,o)=>{r.writeHead(s,{"content-type":"application/json"});r.end(o===undefined?"":JSON.stringify(o))};
   const tok=(q.headers.authorization||"").split(".")[1];let uid="";try{uid=JSON.parse(Buffer.from(tok,"base64url")).sub||""}catch(e){}
   try{
-    if(u.pathname==="/auth/v1/signup"){const id=randomUUID();try{await db.query("insert into auth.users values($1,$2,$3)",[id,j.email,j.password])}catch(e){return out(422,{code:"user_already_exists",msg:"User already registered"})}return out(200,sess({id,email:j.email}))}
+    if(u.pathname==="/auth/v1/signup"){const id=randomUUID();try{await db.query("insert into auth.users(id,email,pw) values($1,$2,$3)",[id,j.email,j.password])}catch(e){return out(422,{code:"user_already_exists",msg:"User already registered"})}return out(200,sess({id,email:j.email}))}
     if(u.pathname==="/auth/v1/token"){const pw=u.searchParams.get("grant_type")==="password";const x=pw?await db.query("select * from auth.users where email=$1 and pw=$2",[j.email,j.password]):await db.query("select * from auth.users where id=$1",[j.refresh_token]);return x.rows[0]?out(200,sess(x.rows[0])):out(400,{code:"invalid_credentials",msg:"Invalid login credentials"})}
     if(u.pathname==="/auth/v1/logout")return out(204);
     if(u.pathname.startsWith("/rest/v1/rpc/")){const f=u.pathname.slice(13),ks=Object.keys(j);if(!/^[a-z_]+$/.test(f)||ks.some(k=>!/^[a-z_]+$/.test(k)))return out(400,{});const sql=`select public.${f}(${ks.map((k,i)=>`${k}=>$${i+1}`).join(",")}) x`,a=ks.map(k=>j[k]);
