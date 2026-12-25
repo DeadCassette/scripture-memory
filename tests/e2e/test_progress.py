@@ -88,6 +88,25 @@ try:
     g.click('[data-full="4"]');ok('Full shows the details','Word-perfect on 2 days' in g.inner_text('#vfull') and 'Fresh until' in g.inner_text('#vfull'));g.click('#vfull button')
     g.click('[data-a=stale]');ok('refresh drills only those','of 3' in g.inner_text('#tpos'));g.keyboard.type(keys*3);g.wait_for_timeout(80);ok('refreshing brings them back',g.locator('.vc.old').count()==0 and H(1)==[2,3,100],H(1))
     go('progress');ok('progress counts them','to refresh' in g.inner_text('#figs'))
+    # reciting the whole passage keeps it green for 1, 2, 3 weeks, then a month
+    A=list(range(1,26));gap=lambda:g.evaluate('(()=>{const c=get("jude-1"),h=health(c),d=[...h.values()].map(o=>diff(now(),o.due));return[h.size,Math.min(...d),Math.max(...d)]})()')
+    def runs(*r): g.evaluate('p=>{const c=Store.get("chapters/jude-1"),d=n=>addD(now(),-n);Store.put("chapters/jude-1",{...c,hist:[],last:null,s:null,miss:{},prac:p.map(([n,ok,no,all])=>({d:d(n),ok,no,...(all==null?{}:{all})}))})}',[list(x) for x in r])
+    for n,want in((1,7),(2,14),(3,21),(4,30),(6,30)):
+        runs(*[(9*i,A,[],0) for i in range(n-1,-1,-1)]);ok(f'whole recitation {n} is green for {want} days',gap()==[25,want,want],gap())
+    runs((0,A,[],2));ok('two slips, then drilled, still earns the week',gap()==[25,7,7],gap())
+    runs((0,A[:-2],[24,25],2));ok('before the drill it does not',gap()==[23,1,1] and g.evaluate('wholeToday(get("jude-1")).n')==2,gap())
+    runs((0,A,[],3));ok('three slips in 25 verses does not',gap()==[25,1,1],gap())
+    runs((0,A,[],None));ok('covering it in pieces does not',gap()==[25,1,1],gap())
+    runs((20,A,[],0),(10,A,[],0),(5,A,[],9),(0,A,[],0));ok('a rough recitation starts the count over',gap()[0]==25 and g.evaluate('health(get("jude-1")).full.k')==1,gap())
+    runs((3,A,[],0),(1,[1,2],[],None));ok('extra practice never shortens the time left',gap()==[25,4,4],gap())
+    runs((3,A,[],0),(1,[],[5],None));ok('a later slip fades only that verse',gap()==[24,4,4],gap())
+    # the same thing by hand: recite with two slips, save, drill
+    runs();go('library');go('p-jude-1');g.click('[data-a=rec]:visible');g.fill('#rt',' '.join([line]*23+[line.replace('glad to ','')]+[line.replace('before ','')]));g.click('#rchk');g.wait_for_timeout(150);t=g.inner_text('#tres')
+    ok('a near-perfect recitation says what to do','Save your grade. Drill the 2 weak verses today and all 25 verses will stay green for a week.' in t,t[:500])
+    g.click('[data-a=weak]:visible');g.wait_for_timeout(80);ok('going straight to the drill keeps the audio grade',doc()['by']=='audio' and doc()['last'] and 'of 2' in g.inner_text('#tpos'),doc().get('by'))
+    g.click('[data-a=endtest]');go('library');go('p-jude-1');ok('the drill is offered until it is done','Drill the 2 weak verses today' in g.inner_text('#day'));g.screenshot(path='/tmp/wk1.png')
+    g.click('#day [data-a=weak]');g.keyboard.type(keys*2);g.wait_for_timeout(120);t=g.inner_text('#tres');ok('finishing the drill earns the week','All 25 verses will stay green for a week' in t and 'becomes 2 weeks' in t and gap()==[25,7,7],t)
+    ok('the next review matches the green',g.evaluate('diff(now(),due(get("jude-1")))')==7 and '7 days gap' in g.inner_text('#phead'),g.inner_text('#phead'));g.screenshot(path='/tmp/wk2.png')
     # pieces that add up to a grade
     go('add');g.fill('#paste','Titus 1:1-7\n'+' '.join(f'{i+1} {x}' for i,x in enumerate(W)));g.select_option('#st','review');g.click('#save');g.wait_for_timeout(150)
     ti=lambda:g.evaluate('Store.get("chapters/titus-1-1-7")');typ=lambda a,z:(g.evaluate('([a,z])=>setPick(a,z)',[a,z]),g.click('[data-a=test]'),g.keyboard.type(''.join(w[0] for x in W[a-1:z] for w in x.split())),g.wait_for_timeout(80))

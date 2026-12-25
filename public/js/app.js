@@ -17,8 +17,10 @@ const get=id=>D.chapters[id]||D.verses[id];
 const bk=b=>b==="Psalms"?"Psalm":b;
 const nm=c=>c.ref||bk(c.book)+" "+c.ch+(c.from?":"+c.from+(c.to>c.from?"–"+c.to:""):"");
 const active=c=>!c.status;
-const R=c=>c.last&&c.s?Math.pow(.9,Math.max(0,diff(c.last,now()))/c.s):(typeof c.r0==="number"?c.r0:.5);
-const due=c=>c.last&&c.s?addD(c.last,c.s):now();
+const R=c=>c.last&&c.s?Math.pow(.9,Math.max(0,diff(c.last,now()))/span(c)):(typeof c.r0==="number"?c.r0:.5);
+const due=c=>c.last&&c.s?addD(c.last,span(c)):now();
+/* days to the next review. Reciting the whole passage well sets it, so the schedule and the green verses agree. */
+const span=c=>{const f=health(c).full,g=(c.hist||[])[(c.hist||[]).length-1]?.g;return!f||!(g>=3)?c.s:f.last===c.last?f.gap:Math.max(c.s,diff(c.last,f.due))};
 const col=r=>r<.4?GC[1]:r<.7?GC[2]:r<.85?GC[3]:GC[4];
 const ungraded=c=>!c.last&&!c.status&&(c.prac||[]).length>0;
 const pct=c=>ungraded(c)?`<span class="pct" style="background:#6b5c63">Not graded yet</span>`:`<span class="pct" style="background:${col(R(c))}">${Math.round(R(c)*100)}%</span>`;
@@ -41,7 +43,7 @@ function grade(c0,g,by="self"){
   n.s=Math.min(180,n.s);n.last=t;n.reps=(c.reps||0)+1;n.hist=[...hist,{d:t,g,by}].slice(-1500);n.status=null;n.by=by;
   n.prev={on:t,last:c.last||null,s:c.s||null,ease:c.ease||2.3,reps:c.reps||0,lapses:c.lapses||0,by:c.by||null};return n;
 }
-const gb=c=>`<div class="g">${[1,2,3,4].map(g=>`<button type="button" data-g="${g}" data-id="${esc(c.id)}">${GN[g]}<span>${plural(grade(c,g).s,"day")}</span></button>`).join("")}</div>`;
+const gb=c=>`<div class="g">${[1,2,3,4].map(g=>`<button type="button" data-g="${g}" data-id="${esc(c.id)}">${GN[g]}<span>${plural(span({...c,...grade(c,g)}),"day")}</span></button>`).join("")}</div>`;
 
 /* ---- saving ---- */
 const strip=c=>{const{id,coll,...o}=c;return o};
@@ -65,23 +67,39 @@ async function remove(c){
 const RANKS=[["Abraham", "set out because God spoke", "Genesis 12:1-4"], ["Moses", "wrote down all the Lord's words", "Exodus 24:4"], ["Joshua", "was told to meditate on the Law day and night", "Joshua 1:8"], ["Deborah", "spoke God's word as prophet and judge", "Judges 4:4-6"], ["Samuel", "learned to listen when God called", "1 Samuel 3:10"], ["David", "sang that God's words are sweeter than honey", "Psalm 19:10"], ["Elijah", "heard God in a quiet voice", "1 Kings 19:12"], ["Isaiah", "said God's word stands forever", "Isaiah 40:8"], ["Jeremiah", "found God's words and took joy in them", "Jeremiah 15:16"], ["Ezekiel", "ate the scroll, and it was sweet", "Ezekiel 3:3"], ["Daniel", "searched the Scriptures for understanding", "Daniel 9:2"], ["Ezra", "set his heart to study, practice and teach", "Ezra 7:10"], ["Mary", "treasured what she heard in her heart", "Luke 2:19"], ["Peter", "knew who had the words of eternal life", "John 6:68"], ["Paul", "asked for the parchments, even in prison", "2 Timothy 4:13"], ["Timothy", "knew the Scriptures from childhood", "2 Timothy 3:15"], ["John", "was told to write what he saw in a book", "Revelation 1:11"]];
 const pts=(c,x)=>Math.round(nverses(c)*[0,1,1,2,3][x.g]*(x.by==="audio"?1.5:1));
 /* ---- verse by verse practice ----
-   prac: one entry a day, {d, ok:[verses word-perfect], no:[verses with a slip]}. The latest try at a verse that day wins. */
-function note(c,ok,no){const t=now(),old=c.prac||[],o=old.find(x=>x.d===t)||{ok:[],no:[]},did=new Set([...ok,...no]),mix=(a,b)=>[...a.filter(v=>!did.has(v)),...b].sort((x,y)=>x-y);
-  return[...old.filter(x=>x.d!==t),{d:t,ok:mix(o.ok,ok),no:mix(o.no,no)}].slice(-365)}
+   prac: one entry a day, {d, ok:[verses word-perfect], no:[verses with a slip], all?}. The latest try at a verse that day wins.
+   all: the fewest slips in any recitation of the whole passage that day. */
+function note(c,ok,no,all=null){const t=now(),old=c.prac||[],o=old.find(x=>x.d===t)||{ok:[],no:[]},did=new Set([...ok,...no]),mix=(a,b)=>[...a.filter(v=>!did.has(v)),...b].sort((x,y)=>x-y);
+  const run=all??o.all;return[...old.filter(x=>x.d!==t),{d:t,ok:mix(o.ok,ok),no:mix(o.no,no),...(run!=null?{all:run}:{})}].slice(-365)}
 /* each verse has its own timer. Word-perfect on 1, 2, 3, 4 or 5+ different days keeps it fresh for this many days.
    A slip starts it over. Worked out from prac and hist, so nothing extra is stored. */
 const FRESH=[1,3,7,14,30],vmemo=new WeakMap();
+/* Reciting the whole passage aloud keeps every verse green for longer: these many days for the 1st, 2nd, 3rd and 4th+ day it's done.
+   A couple of slips are fine once those verses are drilled right the same day. A rough recitation starts the count over. */
+const WHOLE=[7,14,21,30],SPAN={7:"a week",14:"2 weeks",21:"3 weeks",30:"a month"};
+const nearly=(c,m)=>m===0||m<=Math.max(2,nreal(c)/10)&&suggest(c,m,nreal(c))>=3;
 function health(c){ /* Map of verse -> {n: days right, last, due, left: 1 to 0} */
   const f=vfrom(c),n=nverses(c),t=now(),k=n+t+f,m=vmemo.get(c);if(m?.k===k)return m.h;
   const days={},last=(c.hist||[]).length-1;
   (c.hist||[]).forEach((x,i)=>{if(x.g===2)return;const e=days[x.d]={ok:[],no:[]};for(let v=f;v<f+n;v++)if(!gap(c,v))(x.g>=3&&!(i===last&&c.miss?.[v])?e.ok:e.no).push(v)});
   for(const x of c.prac||[]){const e=days[x.d]||{ok:[],no:[]},did=new Set([...x.ok,...x.no]);days[x.d]={ok:[...e.ok.filter(v=>!did.has(v)),...x.ok],no:[...e.no.filter(v=>!did.has(v)),...x.no]}}
-  const h=new Map();for(const d of Object.keys(days).sort()){for(const v of days[d].no)h.delete(v);for(const v of days[d].ok)if(v>=f&&v<f+n)h.set(v,{n:(h.get(v)?.n||0)+1,last:d})}
-  for(const o of h.values()){const g=FRESH[Math.min(o.n,5)-1];o.due=addD(o.last,g);o.left=Math.max(0,Math.min(1,1-diff(o.last,t)/g))}
+  const run={};for(const x of c.hist||[])if(x.by==="audio")run[x.d]=x.g===4?0:x.g<3?999:null;for(const x of c.prac||[])if(x.all!=null)run[x.d]=x.all; /* whole recitations */
+  const h=new Map(),V=[];for(let v=f;v<f+n;v++)if(!gap(c,v))V.push(v);let runs=0;h.full=null;
+  for(const d of Object.keys(days).sort()){for(const v of days[d].no)h.delete(v);
+    const r=run[d],ok=new Set(days[d].ok);let whole=0;if(r!=null){if(!nearly(c,r)){runs=0;h.full=null}else if(V.length&&V.every(v=>ok.has(v))){whole=WHOLE[Math.min(++runs,4)-1];h.full={k:runs,last:d,gap:whole,due:addD(d,whole)}}}
+    for(const v of ok)if(v>=f&&v<f+n){const o=h.get(v),e=(o?.n||0)+1,to=addD(d,Math.max(whole,FRESH[Math.min(e,5)-1]));h.set(v,{n:e,last:d,due:o&&o.due>to?o.due:to})}}
+  for(const o of h.values())o.left=Math.max(0,Math.min(1,diff(t,o.due)/Math.max(1,diff(o.last,o.due))));
   vmemo.set(c,{k,h});return h;
 }
 /* verses a translation leaves out are blank, and never count for or against anyone */
 const gap=(c,v)=>{const t=vs(c.id);return t.length>0&&!t[v-vfrom(c)]},nreal=c=>vs(c.id).filter(Boolean).length||nverses(c);
+/* what today's recitation of the whole passage has earned, or what's left to earn it */
+function wholeToday(c){
+  const x=(c?.prac||[]).find(p=>p.d===now()),f=c&&health(c).full,every=c&&nreal(c)===1?"This verse":`All ${c?nreal(c):0} verses`;
+  if(f?.last===now())return{done:true,t:`${every} will stay green for ${SPAN[f.gap]}, until ${fmt(f.due)}.${f.gap<30?` Recite it all well on another day and that becomes ${SPAN[WHOLE[Math.min(f.k,3)]]}.`:""}`};
+  if(!x||x.all==null||!x.no.length||!nearly(c,x.all))return null;
+  const k=(f?.k||0)+1;return{done:false,n:x.no.length,t:`Drill the ${plural(x.no.length,"weak verse")} today and ${every[0].toLowerCase()+every.slice(1)} will stay green for ${SPAN[WHOLE[Math.min(k,4)-1]]}.`};
+}
 const known=c=>new Set(health(c).keys());
 const stale=c=>[...health(c)].filter(([,o])=>o.left<=0).map(([v])=>v).sort((a,b)=>a-b);
 const vbar=c=>{const n=nreal(c),o=stale(c).length,k=health(c).size-o;return`<i style="width:${k/n*100}%"></i><i class="old" style="width:${o/n*100}%"></i>`};
@@ -171,7 +189,7 @@ function open(id){cameFrom=location.hash.startsWith("#p-")?cameFrom:location.has
 function rPass(){
   const c=get(cur);if(!c){if(loaded)$("phead").innerHTML=`<div class="empty">This passage isn't in your library.</div>`;return}
   const L=c.status==="learning",tx=vs(c.id);
-  $("phead").innerHTML=`<div class="row sp"><h1>${esc(nm(c))}</h1>${c.status?`<span class="pct" style="background:#6b5c63">${L?"Learning":"Paused"}</span>`:pct(c)}</div><p class="sm mute">${T[cur]?.tr==="ESV"?`<a href="https://www.esv.org" target="_blank" rel="noopener">ESV</a> · `:""}${[lastTxt(c),c.last&&BY[c.by],c.status?"":dueTxt(c),c.s?plural(c.s,"day")+" gap":"",plural(c.reps||0,"review")].filter(Boolean).join(" · ")}</p>${known(c).size?`<div class="lv"><div class="xpb">${vbar(c)}</div><span class="sm">${known(c).size} of ${plural(nreal(c),"verse")} word-perfect. ${stale(c).length?`${stale(c).length===1?"1 needs":stale(c).length+" need"} a refresh.`:`Next refresh ${fmt([...health(c).values()].reduce((m,o)=>o.due<m?o.due:m,"9999-12-31"))}.`}</span></div>`:""}${(c.hist||[]).length?`<div class="hist sm mute" aria-label="Grade history">${c.hist.slice(-30).map(h=>`<i title="${esc(fmt(h.d))}: ${GN[h.g]||""}" style="background:${GC[h.g]||"#999"}"></i>`).join("")}</div>`:""}`;
+  $("phead").innerHTML=`<div class="row sp"><h1>${esc(nm(c))}</h1>${c.status?`<span class="pct" style="background:#6b5c63">${L?"Learning":"Paused"}</span>`:pct(c)}</div><p class="sm mute">${T[cur]?.tr==="ESV"?`<a href="https://www.esv.org" target="_blank" rel="noopener">ESV</a> · `:""}${[lastTxt(c),c.last&&BY[c.by],c.status?"":dueTxt(c),c.s?plural(span(c),"day")+" gap":"",plural(c.reps||0,"review")].filter(Boolean).join(" · ")}</p>${known(c).size?`<div class="lv"><div class="xpb">${vbar(c)}</div><span class="sm">${known(c).size} of ${plural(nreal(c),"verse")} word-perfect. ${stale(c).length?`${stale(c).length===1?"1 needs":stale(c).length+" need"} a refresh.`:`Next refresh ${fmt([...health(c).values()].reduce((m,o)=>o.due<m?o.due:m,"9999-12-31"))}.`}</span></div>`:""}${(c.hist||[]).length?`<div class="hist sm mute" aria-label="Grade history">${c.hist.slice(-30).map(h=>`<i title="${esc(fmt(h.d))}: ${GN[h.g]||""}" style="background:${GC[h.g]||"#999"}"></i>`).join("")}</div>`:""}`;
   const weak=Object.keys(c.miss||{}).length;
   $("pctl").innerHTML=!tx.length?`<div class="empty" style="flex:1 1 100%;display:grid;gap:12px;justify-items:start">Paste the text once to turn on hints and the typing test.<button type="button" class="pri" data-a="edit">Add text</button></div>`
     :test?"":rec?pickBar(c):pickBar(c)+`<button type="button" class="pri" data-a="rec">Recite aloud</button><button type="button" data-a="test">Typing test</button>${stale(c).length?`<button type="button" data-a="stale">Refresh ${plural(stale(c).length,"verse")}</button>`:""}${weak?`<button type="button" data-a="weak">Drill ${plural(weak,"weak verse")}</button>`:""}<button type="button" data-a="hints">${shown.size?"Hide hints":"Show all hints"}</button>`;
@@ -239,7 +257,7 @@ function finish(){
   const g=Math.min(3,suggest(c,m,n)),part=t.only||n<vs(cur).filter(Boolean).length;
   end();held=null;bank(t);
   const V=Object.keys(t.res).map(Number).sort((x,y)=>x-y);
-  $("tres").hidden=false;$("tres").innerHTML=doneMark(V,t.res,t.only?"Drill complete":V.length>1?`Verses ${V[0]}–${V[V.length-1]} complete`:`Verse ${V[0]} complete`)+`<h2>${m?plural(m,"missed word"):"Word-perfect"} in ${plural(n,"verse")}</h2><p>${part?dayPass(get(cur))?"Saved to your progress."+dayAdd(get(cur)):"Saved to your progress. Cover every verse today to get a grade.":audioToday(c)?"Today's audio grade stands, so this one is just practice.":saveBtn(c,g,"type")}</p>`;
+  $("tres").hidden=false;$("tres").innerHTML=doneMark(V,t.res,t.only?"Drill complete":V.length>1?`Verses ${V[0]}–${V[V.length-1]} complete`:`Verse ${V[0]} complete`)+`<h2>${m?plural(m,"missed word"):"Word-perfect"} in ${plural(n,"verse")}</h2><p>${part&&wholeToday(get(cur))?wholeToday(get(cur)).t:part?dayPass(get(cur))?"Saved to your progress."+dayAdd(get(cur)):"Saved to your progress. Cover every verse today to get a grade.":audioToday(c)?"Today's audio grade stands, so this one is just practice.":saveBtn(c,g,"type")}</p>`;
   rDay();$("tres").scrollIntoView({block:"start"});
 }
 function end(){test=null;$("tp").hidden=true;$("ti").blur();rPass()}
@@ -252,7 +270,9 @@ function dayPass(c){
 }
 const dayTxt=(c,p)=>`You've been through ${p.n===1?"this verse":`all ${p.n} verses`} today, ${p.m?`with ${plural(p.m,"slip")}`:"word-perfect"}.`;
 const dayAdd=c=>{const p=dayPass(c);return p?`</p><p><b>${dayTxt(c,p)}</b><br>${saveBtn(c,p.g,"parts")}`:""};
-function rDay(){const c=get(cur),p=!test&&!rec&&$("tres").hidden&&dayPass(c),el=$("day");el.hidden=!p;if(p)el.innerHTML=`<b>${dayTxt(c,p)}</b><span class="sm mute">That adds up to a grade.${p.g===3?" For Easy, recite it all aloud in one go.":""}</span><div>${saveBtn(c,p.g,"parts")}</div>`}
+function rDay(){const c=get(cur),idle=!test&&!rec&&$("tres").hidden,w=idle&&c&&wholeToday(c),el=$("day");
+  if(w&&c.last===now()){el.hidden=false;el.innerHTML=`<b>${w.t}</b>${w.done?"":`<div><button type="button" class="pri" data-a="weak">Drill ${plural(w.n,"weak verse")}</button></div>`}`;return}
+  const p=idle&&dayPass(c);el.hidden=!p;if(p)el.innerHTML=`<b>${dayTxt(c,p)}</b><span class="sm mute">That adds up to a grade.${p.g===3?" For Easy, recite it all aloud in one go.":""}</span><div>${saveBtn(c,p.g,"parts")}</div>`}
 /* save the finished verses of a typing test, complete or not */
 function bank(t){
   const c=get(t.id),vsd=Object.keys(t.res).map(Number);if(!c||!vsd.length)return null;const miss={...(c.miss||{})};
@@ -318,18 +338,19 @@ function check(){
   const L=scope(),total=vs(cur).filter(Boolean).length,r=checkSpeech(L,$("rt").value,toks);
   if(!fits(r)){$("rmsg").textContent=`That doesn't sound like ${whole(c)?nm(c):`the verses you picked (${range(c).a} to ${range(c).b})`}. Edit the words, or clear them and try again.`;return}
   const done=covered(r,L);closeRec();
-  chk={...r,id:cur,n:Math.max(1,done.length),verses:done,goal:L.length,all:done.length===total,cutAt:r.cut?r.stop:null};
+  chk={...r,id:cur,n:Math.max(1,done.length),verses:done,goal:L.length,all:done.length===total,was:(c.prac||[]).find(x=>x.d===now())?.all,cutAt:r.cut?r.stop:null};
   rPass();rRes();$("tres").hidden=false;rDay();$("tres").scrollIntoView({block:"start"});
 }
 function rRes(){
   const c=get(chk.id),m=chk.slips.reduce((a,s)=>a+(s.count?s.w:0),0),g=chk.lost?1:suggest(c,m,chk.n),V=chk.verses;
   chk.miss={...(c.miss||{})};for(const v of V)delete chk.miss[v];for(const s of chk.slips)if(s.count&&V.includes(s.v))chk.miss[s.v]=(chk.miss[s.v]||0)+s.w;
-  if(V.length)patch(c,{prac:note(c,V.filter(v=>!chk.miss[v]),V.filter(v=>chk.miss[v])),...(chk.all?{}:{miss:chk.miss})});
+  chk.g=g;const run=chk.all?Math.min(chk.was??999,chk.lost?999:m):null; /* the best whole recitation today */
+  if(V.length)patch(c,{prac:note(c,V.filter(v=>!chk.miss[v]),V.filter(v=>chk.miss[v]),run),miss:chk.miss});
   const li=(s,i)=>`<li><div><b>${s.v}</b> ${s.skip?"Skipped this verse":`${esc(s.pre)} <mark>${s.text?esc(s.text):"＋"}</mark> ${esc(s.post)}<br><span class="sm mute">${!s.said?"Left out":s.text?"You said: "+esc(s.said):"Added: "+esc(s.said)}</span>`}</div><button type="button" data-slip="${i}">${s.count?"Don't count":"Count it"}</button></li>`;
   const row=on=>chk.slips.map((s,i)=>s.count===on?li(s,i):"").join(""),yes=row(true),no=row(false),more=chk.stop||V.length<chk.goal;
   const span=V.length?(V.length>1?`verses ${V[0]}–${V[V.length-1]}`:`verse ${V[0]}`):"";
   const fin=!more&&V.length>0;
-  $("tres").innerHTML=(V.length?doneMark(V,chk.miss,fin?`${whole(c)?nm(c):span[0].toUpperCase()+span.slice(1)} complete`:""):"")+`<h2>${!V.length?"Not a full verse yet":`${m?plural(m,"slip"):"Word-perfect"} in ${span}`}</h2><p>${chk.all?saveBtn(c,g,"audio"):(V.length?"Saved to your progress. ":"")+(chk.cutAt?`Verse ${chk.cutAt} was only partly there, so it isn't counted yet. `:"")+(more?"":"That's everything you picked. ")+(V.length&&dayPass(get(chk.id))?dayAdd(get(chk.id)):"Cover every verse today to get a grade, or recite it all in one go.")}</p>`
+  $("tres").innerHTML=(V.length?doneMark(V,chk.miss,fin?`${whole(c)?nm(c):span[0].toUpperCase()+span.slice(1)} complete`:""):"")+`<h2>${!V.length?"Not a full verse yet":`${m?plural(m,"slip"):"Word-perfect"} in ${span}`}</h2><p>${chk.all?(w=>w?`<b>${w.done?w.t:"Save your grade. "+w.t}</b><br>`:"")(wholeToday(get(chk.id)))+saveBtn(c,g,"audio"):(V.length?"Saved to your progress. ":"")+(chk.cutAt?`Verse ${chk.cutAt} was only partly there, so it isn't counted yet. `:"")+(more?"":"That's everything you picked. ")+(V.length&&dayPass(get(chk.id))?dayAdd(get(chk.id)):"Cover every verse today to get a grade, or recite it all in one go.")}</p>`
     +(yes?`<h3>Slips</h3><ul class="slips">${yes}</ul>`:"")+(no?`<h3>Not counted</h3><p class="sm mute">Voice-to-text may have misheard these.</p><ul class="slips">${no}</ul>`:"")
     +(V.length?`<details class="more"${V.length<=8?" open":""}><summary>What was heard, verse by verse</summary><ol class="heard">${V.map(v=>`<li class="${chk.miss[v]?"no":"yes"}"><b>${v}</b> <span>${esc(chk.heard[v]||"(nothing heard)")}</span></li>`).join("")}</ol></details>`:"")
     +`<div class="row"><button type="button" data-a="rec">${more?"Keep reciting":"Edit the words"}</button><button type="button" data-a="recnew">Start over</button></div>`;
@@ -366,13 +387,14 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset,c=cur&&get(cur);
   if(d.open)return open(d.open);
   if(d.g){const x=get(d.id),f=grade(x,+d.g,d.by||"self");if(chk&&chk.id===d.id){f.miss=chk.miss;delete drafts[d.id]}chk=null;$("tres").hidden=true;const b0=stats();patch(x,f).then(ok=>{if(!ok)return;const s1=stats(),up=s1.level>b0.level,gain=s1.xp-b0.xp;
-    toast(`${nm(x)}: ${GN[d.g]}. Next review ${fmt(addD(now(),f.s))}.${gain>0?` +${gain} points.`:""}${up?` New level: ${s1.rank[0]}!`:""}`,async()=>{D[x.coll][x.id]=x;render();await db.doc(x.coll+"/"+x.id).set(strip(x))})});return}
+    toast(`${nm(x)}: ${GN[d.g]}. Next review ${fmt(addD(now(),span({...x,...f})))}.${gain>0?` +${gain} points.`:""}${up?` New level: ${s1.rank[0]}!`:""}`,async()=>{D[x.coll][x.id]=x;render();await db.doc(x.coll+"/"+x.id).set(strip(x))})});return}
   if(d.slip!=null&&chk){const s=chk.slips[+d.slip];s.count=!s.count;rRes();return}
   if(d.full!=null){full=+d.full;rFull(true);return}
   if(d.v&&c){const v=+d.v;if(!vs(cur).length){toast("Add the text first to see hints.");return}
     if(test){if(test.list.includes(v)){delete test.res[v];test.v=v;test.w=0;test.tries=0;test.bad=new Set();skip();rGrid();rTest()}$("ti").focus({preventScroll:true});return}
     shown.has(v)?shown.delete(v):shown.add(v);rPass();return}
   const a=d.a;if(!a||!c)return;
+  if((a==="weak"||a==="test"||a==="stale")&&chk?.all&&chk.id===cur){const f=grade(c,chk.g,"audio");f.miss=chk.miss;delete drafts[cur];chk=null;$("tres").hidden=true;await patch(c,f)} /* going on to a drill keeps the recitation's grade */
   if(a==="mic")micToggle();else if(a==="rec")openRec();else if(a==="recnew"){delete drafts[cur];openRec()}
   else if(a==="recstop"){closeRec();rPass()}
   else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;manual=false;$("rmsg").textContent="";Mic.typed("");rRec();paint(true);if(Mic.state==="off")$("rt").focus()}
