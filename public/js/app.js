@@ -258,22 +258,25 @@ function showPick(){
 function begin(only){
   const c=get(cur),f=vfrom(c),tx=vs(cur);let list=tx.map((t,i)=>t?f+i:0).filter(Boolean);
   if(only==="stale"){const o=new Set(stale(c));list=list.filter(v=>o.has(v))}else if(only)list=list.filter(v=>c.miss?.[v]);else{const{a,b}=range(c);list=list.filter(v=>v>=a&&v<=b)}
-  if(!list.length)return;shown.clear();full=0;chk=null;$("tres").hidden=true;test={id:cur,list,v:list[0],w:0,tries:0,res:{},bad:new Set(),only};skip();
+  if(!list.length)return;shown.clear();full=0;chk=null;$("tres").hidden=true;test={id:cur,list,v:list[0],w:0,tries:0,res:{},bad:new Set(),part:{},only};skip();
   $("tp").hidden=false;rPass();rTest();$("ti").value="";$("ti").focus({preventScroll:true});$("tp").scrollIntoView({block:"start"});
 }
 const saveBtn=(c,g,by)=>`<button type="button" class="pri" style="margin-top:10px" data-g="${g}" data-by="${by}" data-id="${esc(c.id)}">Save grade: ${GN[g]}</button>`;
 const suggest=(c,m,n)=>c.coll==="verses"?(m?2:4):m/n*10<=.5?4:m/n*10<=2?3:2;
 const words=()=>toks(vs(cur)[test.v-vfrom(get(cur))]||"");
 function skip(){const w=words();while(test.w<w.length&&!key(w[test.w]))test.w++;return test.w>=w.length}
+/* move to a verse. A finished one keeps its result until it's typed again to the end, and a half-typed one waits where it was left. */
+function hop(v){const p=test.part[v];delete test.part[v];test.v=v;test.w=p?.w||0;test.tries=0;test.bad=p?.bad||new Set();test.typed=!!p;skip()}
+function leave(){if(test.typed)test.part[test.v]={w:test.w,bad:test.bad}}
 function rTest(){
-  const w=words(),n=Object.values(test.res).reduce((a,b)=>a+b,0)+test.bad.size;
-  $("tpos").textContent=`Verse ${test.v} · ${test.list.indexOf(test.v)+1} of ${test.list.length}`;$("tmiss").textContent=plural(n,"miss").replace("misss","misses");
+  const w=words(),n=test.list.reduce((s,v)=>s+(v===test.v?test.bad.size||test.res[v]||0:test.res[v]??test.part[v]?.bad.size??0),0),redo=test.res[test.v]!=null&&!test.typed;
+  $("tpos").textContent=`Verse ${test.v} · ${redo?"done. Type it again, or tap another verse.":`${test.list.indexOf(test.v)+1} of ${test.list.length}`}`;$("tmiss").textContent=plural(n,"miss").replace("misss","misses");
   $("tw").innerHTML=w.slice(0,test.w).map((x,i)=>test.bad.has(i)?`<span class="x">${esc(x)}</span>`:esc(x)).join(" ")+"<u></u>";$("tw").scrollTop=1e5;
 }
 function step(miss){
-  if(miss)test.bad.add(test.w);test.w++;test.tries=0;
+  if(miss)test.bad.add(test.w);test.w++;test.tries=0;test.typed=true;
   if(skip()){test.res[test.v]=test.bad.size;const nx=test.list.find(v=>v>test.v&&test.res[v]==null)??test.list.find(v=>test.res[v]==null);
-    if(nx==null){finish();return}const dv=test.v;test.v=nx;test.w=0;test.bad=new Set();skip();rGrid();const cell=document.querySelector(`#grid [data-v="${dv}"]`)?.parentNode;cell?.classList.add("got","pop");if(test.res[dv])cell?.classList.add("slip")}
+    if(nx==null){finish();return}const dv=test.v;hop(nx);rGrid();const cell=document.querySelector(`#grid [data-v="${dv}"]`)?.parentNode;cell?.classList.add("got","pop");if(test.res[dv])cell?.classList.add("slip")}
   rTest();
 }
 function type(ch){
@@ -421,7 +424,7 @@ document.addEventListener("click",async e=>{
   if(d.slip!=null&&chk){const s=chk.slips[+d.slip];s.count=!s.count;rRes();return}
   if(d.full!=null){full=+d.full;rFull(true);return}
   if(d.v&&c){const v=+d.v;if(!vs(cur).length){toast("Add the text first to see hints.");return}
-    if(test){if(test.list.includes(v)){delete test.res[v];test.v=v;test.w=0;test.tries=0;test.bad=new Set();skip();rGrid();rTest()}$("ti").focus({preventScroll:true});return}
+    if(test){if(test.list.includes(v)&&v!==test.v){leave();hop(v);rGrid();rTest()}$("ti").focus({preventScroll:true});return}
     shown.has(v)?shown.delete(v):shown.add(v);rPass();return}
   const a=d.a;if(!a||!c)return;
   if((a==="weak"||a==="test"||a==="stale")&&chk?.all&&chk.id===cur){const f=grade(c,chk.g,"audio");f.miss=chk.miss;delete drafts[cur];chk=null;$("tres").hidden=true;await patch(c,f)} /* going on to a drill keeps the recitation's grade */

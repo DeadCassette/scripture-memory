@@ -109,6 +109,15 @@ try:
     g.click('[data-a=endtest]');go('library');go('p-jude-1');ok('the drill is offered until it is done','Drill the 2 weak verses today' in g.inner_text('#day'));g.screenshot(path='/tmp/wk1.png')
     g.click('#day [data-a=weak]');g.keyboard.type(keys*2);g.wait_for_timeout(120);t=g.inner_text('#tres');ok('finishing the drill earns the week','All 25 verses will stay green for a week' in t and g.evaluate('fmt(addD(now(),4))')+' or later and that becomes 2 weeks' in t and gap()==[25,7,7],t)
     ok('the next review matches the green',g.evaluate('diff(now(),due(get("jude-1")))')==7 and '7 days gap' in g.inner_text('#phead'),g.inner_text('#phead'));g.screenshot(path='/tmp/wk2.png')
+    # tapping boxes during a typing test never loses work
+    runs();go('library');go('p-jude-1');g.click('[data-a=test]');pos=lambda:g.inner_text('#tpos');res=lambda:g.evaluate('({...test.res})')
+    g.keyboard.type('zz'+keys[1:]+keys+keys[:4]);g.click('#grid [data-v="1"]')
+    ok('tapping a finished verse keeps its result',res()=={'1':1,'2':0} and 'done' in pos() and g.locator('#grid .ok, #grid .meh').count()>=2 and '1 miss' in g.inner_text('#tmiss'),(res(),pos(),g.inner_text('#tmiss')))
+    g.click('#grid [data-v="3"]');ok('a half-typed verse waits where it was',g.evaluate('test.w')==4 and 'Verse 3' in pos())
+    g.click('#grid [data-v="2"]');g.keyboard.type(keys[:3]);g.click('#grid [data-v="3"]');ok('leaving a redo halfway keeps the first result',res()=={'1':1,'2':0} and g.evaluate('test.w')==4,res())
+    g.click('#grid [data-v="1"]');g.keyboard.type(keys);ok('typing it again to the end replaces the result, then goes back to where I was',res()=={'1':0,'2':0} and 'Verse 3' in pos() and g.evaluate('test.w')==4,(res(),pos()))
+    g.click('#grid [data-v="1"]');g.click('[data-a=endtest]');g.wait_for_timeout(80);ok('ending on a finished verse still saves it',doc()['prac'][-1]['ok']==[1,2],doc()['prac'])
+    g.click('[data-a=resume]');g.click('#grid [data-v="3"]');g.keyboard.type(keys[4:]);ok('keep going still works after that','3' in res() and 'Verse 4' in pos(),(res(),pos()));g.click('[data-a=endtest]')
     # three dots: a review date and a label
     due=lambda:g.evaluate('diff(now(),due(get("jude-1")))');dots=lambda:(go('library'),g.click('[data-opt=jude-1]:visible'),g.wait_for_timeout(60))
     dots();ok('the dots open options, not the passage',g.is_visible('#opt') and 'library' in g.evaluate('location.hash') and 'Automatic (' in g.inner_text('#opw'));g.screenshot(path='/tmp/op1.png')
