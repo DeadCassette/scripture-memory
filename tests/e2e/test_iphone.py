@@ -1,7 +1,9 @@
 """Nothing may sit under the notch, the rounded corners, the home bar or Netlify's badge, on any iPhone, either way up."""
 import os,subprocess,sys
+from PIL import Image
 from playwright.sync_api import sync_playwright
 here=os.path.dirname(os.path.abspath(__file__));U='http://localhost:'+os.environ.get('PORT','8137')+'/'
+im=Image.new('RGB',(900,600),(200,30,30));im.paste((30,30,200),(450,0,900,600));im.save('/tmp/face.jpg')
 srv=subprocess.Popen(['node',here+'/server.mjs'],stdout=subprocess.PIPE,text=True,env={**os.environ,'PORT':os.environ.get('PORT','8137')});assert 'ready' in srv.stdout.readline()
 # name, width, height, top, bottom, side inset when turned, bottom inset when turned
 PHONES=[('SE 1',320,568,0,0,0,0),('SE 3',375,667,0,0,0,0),('X / 13 mini',375,812,47,34,47,21),('14',390,844,47,34,47,21),('15',393,852,59,34,59,21),('16 Pro',402,874,62,34,62,21),('14 Plus',428,926,47,34,47,21),('16 Pro Max',440,956,62,34,62,21)]
@@ -16,7 +18,7 @@ CHECK="""([t,r,b,l,badge])=>{const W=innerWidth,H=innerHeight,out=[],vis=e=>{con
   const boxes=[];if(e.matches('button,a,input:not([type=range]),select,textarea,.vc,.t,.sync,.pick,.q'))boxes.push(e.getBoundingClientRect());
   for(const n of e.childNodes)if(n.nodeType===3&&n.textContent.trim()){rng.selectNodeContents(n);boxes.push(...rng.getClientRects())}
   for(const q of boxes){if(q.width<2)continue;if(q.left<l-.5||q.right>W-r+.5)say('side',e,q);
-   if(fixed(e)&&!e.closest('#vfull,nav')&&(!e.closest('#opt')||e.closest('.foot'))&&(q.bottom>H+.5))say('bottom',e,q);
+   if(fixed(e)&&!e.closest('#vfull,nav')&&(!e.closest('.dlg')||e.closest('.foot'))&&(q.bottom>H+.5))say('bottom',e,q);
    if(badge&&fixed(e)&&e.matches('button,a')&&q.right>W-193&&q.bottom>H-56&&q.left<W-18&&q.top<H-18&&!(e.closest('dialog[open]')&&[.1,.5,.9].every(k=>[.1,.5,.9].every(j=>e.contains(document.elementFromPoint(q.left+q.width*k,q.top+q.height*j))))))say('badge',e,q);
    if(e.closest('nav')&&getComputedStyle(e.closest('nav')).flexDirection==='row'&&q.bottom>H-b+.5)say('home bar',e,q)}
   if(e.matches('.vc')){const c=e.getBoundingClientRect();for(const h of e.querySelectorAll('.hl,.pips,.hp,button'))for(const q of(h.matches('.hl')?(rng.selectNodeContents(h),[...rng.getClientRects()]):[h.getBoundingClientRect()]))if(q.left<c.left-.5||q.right>c.right+.5||q.bottom>c.bottom+.5)say('spills out of its box',h,q)}
@@ -61,12 +63,12 @@ try:
           for y in(140,333,620):
               g.evaluate('y=>scrollTo(0,y)',y);under=g.evaluate('t=>t?[.1,.3,.5,.7,.9].flatMap(x=>[.2,.6,.95].map(k=>document.elementFromPoint(innerWidth*x,t*k))).filter(e=>e&&e!==document.body&&e!==document.documentElement).length:0',ins['top'])
               if under:bad.append((tag,'page shows behind the clock'));print('FAIL',tag,'page shows behind the clock',y,under)
-          go('friends');g.wait_for_timeout(250);g.click('[data-fr=new]');g.fill('#frgroup','Tuesday evening small group at church');g.fill('#frname','Bartholomew Longfellow-Smith');g.click('#frf button');g.wait_for_timeout(450);look('friends',badge);g.click('[data-fr=manage]');look('friends manage');g.click('.board a');g.wait_for_timeout(150);look('profile',True);g.click('[data-fr=myname]');look('profile name')
+          go('friends');g.wait_for_timeout(250);g.click('[data-fr=new]');g.fill('#frgroup','Tuesday evening small group at church');g.fill('#frname','Bartholomew Longfellow-Smith');g.click('#frf button');g.wait_for_timeout(450);look('friends',badge);g.click('[data-fr=manage]');look('friends manage');g.click('.board a');g.wait_for_timeout(150);look('profile',True);g.click('[data-fr=edit]');look('edit profile',True);g.set_input_files('#frpic','/tmp/face.jpg');g.wait_for_selector('#pho[open]');look('photo',True);g.click('#phf .pri');g.fill('#frlv','1 Thessalonians 4:16-18');g.click('#frme .pri');g.wait_for_timeout(250);look('profile with photo',True);go('friends');g.wait_for_timeout(150);g.click('#inv summary');look('invite',True);g.click('#inv summary')
           go('add');g.click('[data-book="1 Thessalonians"]');look('container')
           # the last thing on a page can be scrolled clear of the tabs and the badge
           for k in('library','progress','account','friends'):
-              go(k);g.evaluate('scrollTo(0,1e6)');g.wait_for_timeout(40)
-              q=g.evaluate('k=>{const e=[...document.querySelectorAll("#"+k+" button,#"+k+" a,#"+k+" p,#"+k+" textarea")].filter(x=>x.getClientRects().length).pop().getBoundingClientRect(),v=document.querySelector("nav"),r=getComputedStyle(v).flexDirection==="row"?v.getBoundingClientRect().top:innerHeight;return[e.bottom,r]}',k);lim=min(q[1],H-(56 if badge else ins['bottom']))
+              go(k);k=='friends' and g.evaluate('$("inv").open=true');g.evaluate('scrollTo(0,1e6)');g.wait_for_timeout(40)
+              q=g.evaluate('k=>{const e=[...document.querySelectorAll("#"+k+" button,#"+k+" a,#"+k+" p,#"+k+" textarea")].filter(x=>x.getClientRects().length&&x.checkVisibility()).pop().getBoundingClientRect(),v=document.querySelector("nav"),r=getComputedStyle(v).flexDirection==="row"?v.getBoundingClientRect().top:innerHeight;return[e.bottom,r]}',k);lim=min(q[1],H-(56 if badge else ins['bottom']))
               if q[0]>lim+1:bad.append((tag,k,'end of page hidden',q));print('FAIL',tag,k,'end of page hidden',q,lim)
           x.close()
     if errs:bad.append(errs);print('FAIL',errs[:3])

@@ -160,11 +160,21 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     (select jsonb_agg(jsonb_build_object('id', m.user_id, 'name', m.name, 'me', m.user_id = auth.uid(),
         'points', case when s.week >= this_week then s.points else 0 end,
         'level', coalesce(s.level, 1), 'streak', case when s.week >= this_week - 7 then s.streak else 0 end, 'verses', coalesce(s.verses, 0),
-        'total', s.total, 'best', s.best, 'days', s.days, 'badges', s.badges, 'joined', (select date_trunc('hour', u.created_at) from auth.users u where u.id = m.user_id)))
-     from public.group_members m left join public.scores s on s.user_id = m.user_id where m.group_id = g.id)
+        'total', s.total, 'best', s.best, 'days', s.days, 'badges', s.badges, 'verse', left(p.data->>'verse', 40), 'photo', case when p.data->>'photo' like 'data:image/jpeg;base64,%' then p.rev end, 'joined', (select date_trunc('hour', u.created_at) from auth.users u where u.id = m.user_id)))
+     from public.group_members m left join public.scores s on s.user_id = m.user_id
+       left join public.items p on p.user_id = m.user_id and p.key = 'settings/profile' and not p.deleted where m.group_id = g.id)
   ) order by mine.joined_at), '[]'::jsonb)
   from public.group_members mine join public.groups g on g.id = mine.group_id
   where mine.user_id = auth.uid();
+$$;
+
+-- Profile photos, only for people who share a group with me. The app asks once per new photo.
+create or replace function public.group_photos(who uuid[])
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(p.user_id, p.data->>'photo'), '{}'::jsonb) from public.items p
+  where p.key = 'settings/profile' and not p.deleted and p.user_id = any (who[1:50])
+    and length(p.data->>'photo') < 60000 and p.data->>'photo' ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'
+    and exists (select 1 from public.group_members a join public.group_members b on b.group_id = a.group_id where a.user_id = auth.uid() and b.user_id = p.user_id);
 $$;
 
 -- Lets people delete their own account. Their rows go with it, and any group they ran passes on.
@@ -178,6 +188,6 @@ begin
 end $$;
 
 revoke execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
-  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date) from public, anon;
+  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date), public.group_photos(uuid[]) from public, anon;
 grant  execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
-  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date) to authenticated;
+  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date), public.group_photos(uuid[]) to authenticated;

@@ -109,6 +109,15 @@ try:
     g.click('[data-a=endtest]');go('library');go('p-jude-1');ok('the drill is offered until it is done','Drill the 2 weak verses today' in g.inner_text('#day'));g.screenshot(path='/tmp/wk1.png')
     g.click('#day [data-a=weak]');g.keyboard.type(keys*2);g.wait_for_timeout(120);t=g.inner_text('#tres');ok('finishing the drill earns the week','All 25 verses will stay green for a week' in t and g.evaluate('fmt(addD(now(),4))')+' or later and that becomes 2 weeks' in t and gap()==[25,7,7],t)
     ok('the next review matches the green',g.evaluate('diff(now(),due(get("jude-1")))')==7 and '7 days gap' in g.inner_text('#phead'),g.inner_text('#phead'));g.screenshot(path='/tmp/wk2.png')
+    # a typing test of the whole passage counts too
+    runs();go('library');go('p-jude-1');g.click('[data-a=test]');g.keyboard.type(keys*25);g.wait_for_timeout(150);t=g.inner_text('#tres')
+    ok('a whole typing test earns the week','All 25 verses will stay green for a week' in t and 'Save grade: Good' in t and gap()==[25,7,7],(t,gap()))
+    g.click('#tres [data-g]');g.wait_for_timeout(100);ok('and the next review matches',g.evaluate('diff(now(),due(get("jude-1")))')==7)
+    runs();go('library');go('p-jude-1');g.click('[data-a=test]');g.keyboard.type('zz'+keys[1:]+keys*24);g.wait_for_timeout(150);t=g.inner_text('#tres');ok('one slip asks for a drill','Save your grade. Drill the 1 weak verse today' in t,t)
+    g.click('[data-a=weak]:visible');g.wait_for_timeout(80);ok('going straight to it keeps the typing grade',doc()['by']=='type');g.keyboard.type(keys);g.wait_for_timeout(120);ok('and then the week is earned',gap()==[25,7,7],gap())
+    runs((8,A,[],0));k0=g.evaluate('health(get("jude-1")).full.k');go('library');go('p-jude-1');g.click('[data-a=test]');g.keyboard.type(('zz'+keys[1:])*5+keys*20);g.wait_for_timeout(150);ok('a rough typing test does not undo a recitation',g.evaluate('health(get("jude-1")).full.k')==k0==1 and 'green' not in g.inner_text('#tres'),g.inner_text('#tres'))
+    # badges are icons
+    go('progress');ok('badges are icons that explain themselves',g.locator('#arm .md').count()==6 and g.locator('#bdg .md').count()==6 and g.locator('.md svg path').count()>=12);g.click('#arm .md >> nth=3');ok('tapping one says how to earn it','Shield of faith' in g.inner_text('#arm p') and 'Hard or Again' in g.inner_text('#arm p'))
     # tapping boxes during a typing test never loses work
     runs();go('library');go('p-jude-1');g.click('[data-a=test]');pos=lambda:g.inner_text('#tpos');res=lambda:g.evaluate('({...test.res})')
     g.keyboard.type('zz'+keys[1:]+keys+keys[:4]);g.click('#grid [data-v="1"]')
