@@ -28,4 +28,6 @@ Rules
 
 - The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so changes collect on the `next` branch (free) and go to `main` together, once a day at most, when the owner says to push.
 
+Next push (asked for by the owner on Dec 27, 2026, not started): a follower system, so people can see each other's profiles without sharing a group. Still to agree with the owner: whether a follow needs approval (suggested: yes), how people find each other (suggested: a personal link or code, no public search), and what followers see (suggested: the same profile as group members, with history still opt-in). It needs a new table and functions in `schema.sql`, which the owner has to run, and updates to `privacy.html`.
+
 Later: design the Today screen; password reset by email (needs an email service set up in Supabase).
