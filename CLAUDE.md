@@ -30,4 +30,10 @@ Rules
 
 Next push (asked for by the owner on Dec 27, 2026, not started): a follower system, so people can see each other's profiles without sharing a group. Still to agree with the owner: whether a follow needs approval (suggested: yes), how people find each other (suggested: a personal link or code, no public search), and what followers see (suggested: the same profile as group members, with history still opt-in). It needs a new table and functions in `schema.sql`, which the owner has to run, and updates to `privacy.html`.
 
+Also for the next push (asked for on Dec 27, 2026, not started):
+- Badges: tapping the open badge again hides its name and description (`medals` in `profile.js`).
+- History: dates read as smaller than the passages under them. Make each day a clear heading above what was done that day (`historyHtml`, `.hd`).
+- Friends > Manage on a phone: the Remove button squeezes the name column until words break mid-word. Move Remove to its own line or shorten the row, and teach `test_iphone.py` to catch words broken mid-word, with two or more members in the group.
+- The page still shows behind the clock on the owner's real iPhone (home screen app, upright), even though the simulated check passes. The strip in `styles.css` (`body::before`, `--st`) isn't covering it. Cause not known yet. Needs a check on the real phone before calling it fixed.
+
 Later: design the Today screen; password reset by email (needs an email service set up in Supabase).
