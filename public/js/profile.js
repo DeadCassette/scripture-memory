@@ -28,6 +28,22 @@ const ICONS=[
 /* icons only. Tapping one says what it is and how it's earned. */
 const medals=(list,from,intro)=>`<div class="mds"><div class="row">${list.map(([t,d,g,i])=>`<button type="button" class="md${g?" got":""}" aria-label="${esc(t)}${g?", earned":", not earned yet"}" title="${esc(t)}" data-md="<b>${esc(t)}</b> ${esc(esc(d))}${g?" · Earned":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[i??from]??""}</svg></button>`).join("")}</div><p class="sm mute" role="status">${intro}</p></div>`;
 document.addEventListener("click",e=>{const b=e.target.closest("[data-md]");if(!b)return;const w=b.closest(".mds");w.querySelectorAll(".md").forEach(x=>x.classList.toggle("on",x===b));w.querySelector("p").innerHTML=b.dataset.md});
+/* ---- history: which verses on which day, for the past year. The same list whether it's mine or a friend's. ---- */
+const myHistory=()=>{const y=addD(now(),-365);return all().map(c=>({book:c.book,ch:c.ch,from:c.from,to:c.to,days:(c.prac||[]).filter(x=>x.d>=y).map(x=>({d:x.d,v:[...x.ok,...x.no]})),done:(c.hist||[]).filter(x=>x.d>=y).map(x=>({d:x.d,by:x.by}))}))};
+const spans=v=>{const o=[];for(const n of v){const l=o[o.length-1];if(l&&n===l[1]+1)l[1]=n;else o.push([n,n])}return o.map(([a,b])=>a===b?a:a+"–"+b).join(", ")};
+function historyHtml(list,open){
+  const by={},int=n=>Number.isInteger(n)&&n>0&&n<200,HOW={audio:"recited aloud",type:"typing test",parts:"done in parts",self:"reviewed"};
+  for(const p of Array.isArray(list)?list:[]){
+    const i=NAMES.indexOf(p?.book);if(i<0||!int(p.ch)||!BOOKS[i][1][p.ch-1])continue;const part=int(p.from)&&int(p.to),n=part?p.to-p.from+1:BOOKS[i][1][p.ch-1],name=(p.book==="Psalms"?"Psalm":p.book)+" "+p.ch+(part?":"+p.from+(p.to>p.from?"–"+p.to:""):""),d={};
+    const at=x=>/^\d{4}-\d\d-\d\d$/.test(x?.d)?d[x.d]=d[x.d]||{v:[],how:""}:null;
+    for(const x of p.days||[]){const o=at(x);if(o)o.v=[...new Set((x.v||[]).filter(int))].sort((a,b)=>a-b)}
+    for(const x of p.done||[]){const o=at(x);if(o)o.how=HOW[x.by]||HOW.self}
+    for(const[k,o]of Object.entries(d)){if(!o.v.length&&!o.how)continue;const w=n===1?"":!o.v.length||o.v.length>=n?plural(n,"verse"):(o.v.length===1?"verse ":"verses ")+spans(o.v);
+      (by[k]=by[k]||[]).push({at:i*200+p.ch,h:`<li><b>${esc(name)}</b><span class="sm mute">${[w,o.how||"practiced"].filter(Boolean).join(" · ")}</span></li>`})}}
+  const days=Object.keys(by).sort().reverse(),y=addD(now(),-1),row=k=>`<div class="hd"><h3>${k===now()?"Today":k===y?"Yesterday":parse(k).toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",...(k.slice(0,4)===now().slice(0,4)?{}:{year:"numeric"})})}</h3><ul>${by[k].sort((a,b)=>a.at-b.at).map(x=>x.h).join("")}</ul></div>`;
+  if(!days.length)return`<p class="mute">Nothing yet. Verses show up here on the day they're practiced.</p>`;
+  return days.slice(0,7).map(row).join("")+(days.length>7?`<details class="more" id="hmore"${open?" open":""}><summary>${plural(days.length-7,"earlier day")}</summary>${days.slice(7).map(row).join("")}</details>`:"");
+}
 /* ---- choosing a photo: drag and zoom inside a circle. It's redrawn small here, which also drops location and other hidden details. ---- */
 const Crop=(()=>{
   const S=384,OUT=192;let im=null,x=0,y=0,z=1,done=null,p=null;

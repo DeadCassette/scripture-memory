@@ -55,7 +55,8 @@ end $$;
 
 -- ---- Friend groups ----
 -- Nobody can read or write these tables directly. The functions below are the only way in,
--- and they never reveal an email address or a passage.
+-- and they never reveal an email address or the words of a passage. Which passages someone
+-- practices is only shared if they turn that on (group_history).
 create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 1 and 40),
@@ -160,7 +161,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     (select jsonb_agg(jsonb_build_object('id', m.user_id, 'name', m.name, 'me', m.user_id = auth.uid(),
         'points', case when s.week >= this_week then s.points else 0 end,
         'level', coalesce(s.level, 1), 'streak', case when s.week >= this_week - 7 then s.streak else 0 end, 'verses', coalesce(s.verses, 0),
-        'total', s.total, 'best', s.best, 'days', s.days, 'badges', s.badges, 'verse', left(p.data->>'verse', 40), 'photo', case when p.data->>'photo' like 'data:image/jpeg;base64,%' then p.rev end, 'joined', (select date_trunc('hour', u.created_at) from auth.users u where u.id = m.user_id)))
+        'total', s.total, 'best', s.best, 'days', s.days, 'badges', s.badges, 'verse', left(p.data->>'verse', 40), 'photo', case when p.data->>'photo' like 'data:image/jpeg;base64,%' then p.rev end, 'history', coalesce(p.data->>'share' = 'true', false), 'joined', (select date_trunc('hour', u.created_at) from auth.users u where u.id = m.user_id)))
      from public.group_members m left join public.scores s on s.user_id = m.user_id
        left join public.items p on p.user_id = m.user_id and p.key = 'settings/profile' and not p.deleted where m.group_id = g.id)
   ) order by mine.joined_at), '[]'::jsonb)
@@ -177,6 +178,21 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     and exists (select 1 from public.group_members a join public.group_members b on b.group_id = a.group_id where a.user_id = auth.uid() and b.user_id = p.user_id);
 $$;
 
+-- When someone practiced which verses, for the past year. Only if they chose to share it, and only
+-- with people in their groups. References and dates: never the words, slips or grades.
+create or replace function public.group_history(who uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('book', left(i.data->>'book', 30), 'ch', i.data->'ch', 'from', i.data->'from', 'to', i.data->'to',
+    'days', (select jsonb_agg(jsonb_build_object('d', x->>'d', 'v', coalesce(x->'ok', '[]'::jsonb) || coalesce(x->'no', '[]'::jsonb)))
+      from jsonb_array_elements(case when jsonb_typeof(i.data->'prac') = 'array' then i.data->'prac' else '[]'::jsonb end) x where x->>'d' >= to_char(now() - interval '1 year', 'YYYY-MM-DD')),
+    'done', (select jsonb_agg(jsonb_build_object('d', x->>'d', 'by', x->>'by'))
+      from jsonb_array_elements(case when jsonb_typeof(i.data->'hist') = 'array' then i.data->'hist' else '[]'::jsonb end) x where x->>'d' >= to_char(now() - interval '1 year', 'YYYY-MM-DD')))), '[]'::jsonb)
+  from public.items i
+  where i.user_id = who and not i.deleted and i.key ~ '^(chapters|verses)/'
+    and exists (select 1 from public.items p where p.user_id = who and p.key = 'settings/profile' and not p.deleted and p.data->>'share' = 'true')
+    and exists (select 1 from public.group_members a join public.group_members b on b.group_id = a.group_id where a.user_id = auth.uid() and b.user_id = who);
+$$;
+
 -- Lets people delete their own account. Their rows go with it, and any group they ran passes on.
 create or replace function public.delete_account()
 returns void language plpgsql volatile security definer set search_path = '' as $$
@@ -188,6 +204,6 @@ begin
 end $$;
 
 revoke execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
-  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date), public.group_photos(uuid[]) from public, anon;
+  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date), public.group_photos(uuid[]), public.group_history(uuid) from public, anon;
 grant  execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
-  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date), public.group_photos(uuid[]) to authenticated;
+  public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date), public.group_photos(uuid[]), public.group_history(uuid) to authenticated;

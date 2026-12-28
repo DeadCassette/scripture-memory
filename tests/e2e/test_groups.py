@@ -38,7 +38,7 @@ try:
     ok('tapping a friend opens her profile','Ann' in t and 'Joined ' in t and '113\npoints in all' in t and '25\nverses known' in t and '1\nbest streak' in t and '1\nday practiced' in t and [x.get_attribute('aria-label') for x in C.query_selector_all('#frs .md')]==['Belt of truth, earned','Sword of the Spirit, earned','Not a word fell, earned'] and C.is_hidden('#frh'),t)
     ok('no email or passage on it','@' not in t and 'Jude' not in t and 'Edit profile' not in t,t);C.screenshot(path='/tmp/pf-friend.png')
     fr(A);A.click('.board a:has-text("Ann")');A.wait_for_timeout(300);m=A.inner_text('#frs')
-    ok('mine is the same page',m.split('People in your groups')[0].replace('You · ','').replace('Edit profile','').split()==t.split(),(m,t));A.screenshot(path='/tmp/pf-mine.png')
+    ok('mine is the same page',m.split('History')[0].replace('You · ','').replace('Edit profile','').split()==t.split('History')[0].split(),(m,t));A.screenshot(path='/tmp/pf-mine.png')
     A.click('[data-fr=edit]');A.fill('#frmyn','Annie <i>');A.click('#frme .pri');A.wait_for_timeout(500);ok('I can change my display name','Annie <i>' in A.inner_text('#frs h1') and A.query_selector('#frmyn') is None and 'Annie <i>' in fr(C),A.inner_text('#frs'))
     A.click('[data-fr=back]');A.wait_for_timeout(300);ok('back goes to the groups','Copy invite link' in A.inner_text('#frs') and A.is_visible('#frh'))
     A.evaluate('Friends.rename("Ann")');A.wait_for_timeout(400);A.evaluate('location.hash="account"');A.click('text=My profile');A.wait_for_timeout(200);ok('my profile opens from Account too','← Account' in A.inner_text('#frs'))
@@ -60,6 +60,17 @@ try:
     ok('database: nobody can read my settings directly',sql('authenticated',C.evaluate('Account.user.id'),f"select * from public.items where user_id='{ida}'")==[])
     json.loads(urllib.request.urlopen(urllib.request.Request(U+'test/sql',json.dumps(dict(role='postgres',uid='',sql=f"update public.items set data='{{\"photo\":\"data:image/jpeg;base64,x\\\" onerror=alert(1)\",\"verse\":\"<b>buy this</b>\"}}',rev=rev+1 where user_id='{ida}' and key='settings/profile'")).encode())).read())
     fr(C);C.wait_for_timeout(300);t=pf(C,ida);ok('a tampered photo or verse is not shown',C.locator('.ph img').count()==0 and 'buy this' not in t and 'A' in C.inner_text('.ph .av'),t)
+    # history: mine always, a friend's only when they share it
+    t=pf(C,ida);ok("a friend's history is private at first","Ann hasn't shared this." in t and 'Jude' not in t,t)
+    cid=C.evaluate('Account.user.id');gh=lambda role,uid:str(sql(role,uid,f"select public.group_history('{ida}') h"));ok('database: not returned until shared','Jude' not in gh('authenticated',cid))
+    A.evaluate('''(async()=>{const c=window.jude0=Store.get("chapters/jude-1"),d=n=>addD(now(),-n);await db.doc("chapters/jude-1").set({...c,prac:[...Array.from({length:9},(_,i)=>({d:d(20-i),ok:[1,2,3,7],no:[5]})),{d:d(400),ok:[9],no:[]},{d:d(1),ok:[4],no:[]},...c.prac]})})()''');A.wait_for_timeout(200);t=pf(A,'me');h=t.split('History')[1]
+    ok('my history shows days and verses',h.strip().startswith('Today') and 'Jude 1\n25 verses · recited aloud' in h and 'Yesterday' in h and 'verse 4 · practiced' in h and 'verses 1–3, 5, 7 · practiced' in h and '4 earlier days' in h,h);A.screenshot(path='/tmp/hist.png',full_page=True)
+    A.click('#hmore summary');A.evaluate('rFriends()');ok('opened days stay open',A.evaluate('$("hmore").open'))
+    A.check('#hshare');A.wait_for_timeout(2500);fr(C);t=pf(C,ida);C.wait_for_timeout(400);t=C.inner_text('#frs');ok('once shared, friends see the same history',t.split('History')[1].split('4 earlier days')[0].strip()==h.split('4 earlier days')[0].strip(),t)
+    raw=gh('authenticated',cid);ok('database: references and dates only','Jude' in raw and 'parade' not in raw and "'no'" not in raw and "'g'" not in raw and '[9]' not in raw,raw[:400]);ok('database: strangers never get it','Jude' not in gh('authenticated',st) and 'permission denied' in gh('anon',''))
+    A.click('[data-fr=edit]');A.fill('#frlv','John 3:16');A.click('#frme .pri');A.wait_for_timeout(200);ok('editing the profile keeps the choice',A.is_checked('#hshare'))
+    A.uncheck('#hshare');A.wait_for_timeout(2500);ok('turning it off hides it right away','Jude' not in gh('authenticated',cid));fr(C);ok('and on the page',"hasn't shared this" in pf(C,ida))
+    A.evaluate('db.doc("chapters/jude-1").set(jude0)');A.wait_for_timeout(2500)
     pf(A,'me');A.click('[data-fr=edit]');A.click('[data-fr=nopic]');A.fill('#frlv','');A.click('#frme .pri');A.wait_for_timeout(200);ok('photo and verse can be removed',A.locator('.ph img').count()==0 and 'Life verse' not in A.inner_text('#frs'))
     A.wait_for_timeout(2000);fr(A);A.click('#inv summary');v=A.input_value('#invt');ok('the invite has the link, setup steps and my group code',U in v and 'Add to Home Screen' in v and 'Create a new account' in v and code in v,v)
     A.fill('#inve','friend@example.com');h=A.evaluate('inviteMail()');ok('email opens with everything filled in',h.startswith('mailto:friend@example.com?subject=Memorize') and '%0D%0A' in h and code in h and len(h)<2000+400,(len(h),h[:120]))
@@ -73,7 +84,7 @@ try:
         x=r.fetch();d=x.json()
         for grp in d:
             for mm in grp['members']:
-                for k in('total','best','days','badges','joined'):mm.pop(k,None)
+                for k in('total','best','days','badges','joined','history','verse','photo'):mm.pop(k,None)
         r.fulfill(response=x,json=d)
     C.route('**/rpc/my_groups',old);fr(C);t=pf(C,ida);ok('profiles work before the database is updated','113\npoints this week' in t and 'Joined' not in t and 'undefined' not in t and 'null' not in t and 'next time' not in t,t);C.unroute('**/rpc/my_groups')
     sql('authenticated',ida,"select public.set_score('{\"week\":\"2026-12-21\",\"points\":113,\"level\":2,\"streak\":1,\"verses\":25,\"total\":113,\"best\":1,\"days\":1,\"badges\":999999}')");ok('database: badges stay in range',q('',f"select badges b from public.scores where user_id='{ida}'")[0]['b']<4096)
