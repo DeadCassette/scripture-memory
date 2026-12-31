@@ -76,7 +76,7 @@ try:
     A.fill('#inve','friend@example.com');h=A.evaluate('inviteMail()');ok('email opens with everything filled in',h.startswith('mailto:friend@example.com?subject=Memorize') and '%0D%0A' in h and code in h and len(h)<2000+400,(len(h),h[:120]))
     A.select_option('#invg','');ok('the group part can be left out',code not in A.input_value('#invt'));A.fill('#invt','My own words');A.evaluate('rFriends()');ok('my edits to the message stay',A.input_value('#invt')=='My own words');A.screenshot(path='/tmp/inv.png')
     A.evaluate('location.hash="u-me"');A.wait_for_timeout(150);ok('the invite is not on profiles',not A.is_visible('#inv'))
-    ok('an unknown person is explained',"isn't in any of your groups" in pf(A,'00000000-0000-0000-0000-000000000000'))
+    ok('an unknown person is explained',"don't share a group with this person" in pf(A,'00000000-0000-0000-0000-000000000000'))
     # someone still on the older app, then an older database
     q=lambda uid,s:json.loads(urllib.request.urlopen(urllib.request.Request(U+'test/sql',json.dumps(dict(role='postgres',uid='',sql=s)).encode())).read())
     fr(C);q('',f"update public.scores set total=null,best=null,days=null,badges=null where user_id='{ida}'");t=pf(C,ida);ok('a friend on the older app shows the basics','113\npoints this week' in t and 'points in all' not in t and 'Badges' not in t and 'next time Ann opens' in t,t)

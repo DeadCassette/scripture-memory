@@ -2,10 +2,11 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Scripture memory</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-title" content="Scripture"><meta name="theme-color" content="#5b1a2e"><meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png"><script>if(navigator.standalone)document.documentElement.classList.add("ios-app")</script><meta name="apple-mobile-web-app-title" content="Scripture"><meta name="theme-color" content="#5b1a2e"><meta name="robots" content="noindex">
 <link rel="stylesheet" href="styles.css">
 </head><body>
 
+<div id="clock"></div>
 <nav aria-label="Sections"><a href="#library">Library</a><a href="#add">Add</a><a href="#progress">Progress</a><a href="#friends" id="navfr" hidden>Friends</a><a href="#account" id="navacct" hidden>Account</a></nav>
 
 <!-- Not linked for now. See TODAY_TAB in js/app.js. -->
@@ -17,6 +18,7 @@
 <main id="library"><div class="wrap"><h1>Library</h1>
 <div class="lv" id="lvl"></div><div id="wel"></div>
 <div class="row" id="libtools"><input id="find" type="search" placeholder="Find a book or passage" aria-label="Find a book or passage" style="flex:1 1 200px"><select id="sort" aria-label="Sort"><option value="book">By book</option><option value="due">Due first</option><option value="weak">Weakest first</option></select></div>
+<a href="#random" id="rndgo" style="justify-self:start"><button type="button">Random verses</button></a>
 <div class="row lg sm mute"><span><i style="background:var(--s1)"></i>Under 40%</span><span><i style="background:var(--s2)"></i>40–69%</span><span><i style="background:var(--s3)"></i>70–84%</span><span><i style="background:var(--s4)"></i>85%+</span></div>
 <div id="books" style="display:grid;gap:26px"></div></div></main>
 
@@ -36,12 +38,24 @@
 <div id="prev" aria-live="polite"></div>
 <div class="row"><button class="pri" id="save" disabled>Add to library</button><button type="button" id="clear">Clear</button></div></form></div></main>
 
+<main id="random" hidden><div class="wrap" style="max-width:760px"><button type="button" class="back" id="rnback">← Library</button><h1>Random verses</h1>
+<div id="rnend" hidden></div>
+<form id="rnf"><div id="rnset" class="acf"><p class="mute">You get a reference, and you say or type the verse.</p>
+<div class="row"><label class="f">From<select id="rnb"></select></label><label class="f">Which verses<select id="rnk"><option value="green">Green verses</option><option value="star">Starred verses</option><option value="known">All the verses I know</option></select></label></div>
+<label class="f">How<select id="rnh"><option value="type">Type first letters</option><option value="say">Say it aloud</option></select></label>
+<p id="rnc" class="sm mute" role="status"></p><div class="row"><button class="pri" id="rngo">Start</button></div></div></form>
+<div id="rnplay" class="ct" hidden><div class="row sp sm"><span id="rnpos" class="mute"></span><span id="rnstar"></span></div><h2 id="rnref" aria-live="polite"></h2><p id="rnbef" class="mute" hidden></p>
+<div id="rntype" class="ct"><div id="rnw"></div><input id="rni" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Type the first letter of the next word" placeholder="Type first letters"></div>
+<div id="rnsay" class="ct"><textarea id="rnt" rows="3" aria-label="Say the verse" placeholder="Tap here, turn on your voice-to-text, and say the verse" spellcheck="false"></textarea><div class="row"><button type="button" class="pri" id="rncheck">Check it</button><button type="button" id="rnmic" hidden>Use microphone</button></div></div>
+<p id="rnmsg" class="warn sm" role="alert"></p><div id="rnres" hidden></div>
+<div class="row"><button type="button" id="rnrev">Reveal word</button><button type="button" id="rnprev">Show the verse before</button><button type="button" id="rnskip">Skip</button><button type="button" id="rnstop">End</button></div></div></div></main>
+
 <main id="passage" hidden><div class="wrap">
 <button class="back" id="back" type="button">← Back</button>
 <div id="phead" style="display:grid;gap:10px"></div>
 <div id="tp" hidden><div class="row sp sm"><span id="tpos"></span><span id="tmiss"></span></div><div id="tw"></div>
 <input id="ti" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Type the first letter of the next word" placeholder="Type first letters">
-<div class="row" id="tbtn"><button type="button" data-a="reveal">Reveal word</button><button type="button" data-a="endtest">End test</button></div></div>
+<div class="row" id="tbtn"><button type="button" id="tlet" data-a="letters">Show letters</button><button type="button" data-a="reveal">Reveal word</button><button type="button" data-a="endtest">End test</button></div></div>
 <div id="rp" hidden><div class="row sp sm"><b id="rst" role="status"></b><span id="rn" class="mute"></span></div>
 <div class="strip" id="rstrip" aria-hidden="true"></div><p id="rlive" class="sm" role="status"></p>
 <textarea id="rt" rows="4" aria-label="Your recitation" placeholder="Tap here, turn on your voice-to-text, and start reciting" spellcheck="false"></textarea><p class="sm mute" id="rhelp">Tap Use microphone to see verses light up as you speak, or use your own voice-to-text: the microphone key on your phone's keyboard, or a tool like Wispr Flow. Punctuation and capitals don't matter.</p><p id="rmsg" class="warn sm" role="alert"></p>
@@ -49,11 +63,12 @@
 <div id="tres" hidden></div>
 <div id="day" class="sync" hidden></div>
 <div class="row" id="pctl"></div><div class="vg" id="grid"></div><p id="key" class="sm mute key" hidden><span><span class="pips"><i class="f"></i><i class="f"></i><i></i><i></i><i></i></span> days you've had it right</span><span><span class="hp"><i style="width:60%"></i></span> time left before a refresh</span></p>
+<div id="ptrb"></div>
 <div id="pgrade" style="display:grid;gap:8px"></div>
 <details class="more"><summary>Passage settings</summary><div id="pset" class="row"></div></details></div>
 <div id="vfull" hidden></div></main>
 
-<main id="progress" hidden><div class="wrap"><h1>Progress</h1><div><div class="lv" id="lvp"></div><details class="more"><summary>See all the levels</summary><p class="sm mute">Each level is someone who heard, spoke or treasured God’s word, in rough story order. It isn’t a ranking of them.</p><ol id="road" class="road"></ol></details></div><div class="figs" id="figs"></div><section style="display:grid;gap:6px"><h2>Your passages</h2><div id="byp"></div></section><section style="display:grid;gap:12px"><h2>The armor of God</h2><p class="sm mute">Six pieces to earn, from Ephesians 6:14-17.</p><div id="arm"></div><h2>Milestones</h2><div id="bdg"></div></section>
+<main id="progress" hidden><div class="wrap"><h1>Progress</h1><div><div class="lv" id="lvp"></div><details class="more"><summary>See all the levels</summary><p class="sm mute">Each level is someone who heard, spoke or treasured God’s word, in rough story order. It isn’t a ranking of them.</p><ol id="road" class="road"></ol></details></div><div class="figs" id="figs"></div><section style="display:grid;gap:6px"><h2>Your passages</h2><div id="byp"></div></section><section style="display:grid;gap:8px" id="ptr" hidden><h2>Trouble spots</h2><p class="sm mute">Verses and words that have gone wrong more than once in the past 60 days, first tries included.</p><div id="ptrl"></div></section><section style="display:grid;gap:12px"><h2>The armor of God</h2><p class="sm mute">Six pieces to earn, from Ephesians 6:14-17.</p><div id="arm"></div><h2>Milestones</h2><div id="bdg"></div></section>
 <section style="display:grid;gap:10px"><h2>Reviews due in the next two weeks</h2><p class="sm mute">Everything already overdue is counted on today's bar.</p><div class="bars" id="bars"></div></section>
 <section style="display:grid;gap:12px"><h2>How grading and scheduling work</h2>
 <p>Two tests set your grade: reciting aloud and typing first letters. <b>Audio counts most.</b> You can also cover a passage in pieces: get through every verse on the same day and it adds up to a grade, up to Good. It replaces a typing grade from the same day, typing never replaces it, and only audio can earn Easy. Chapters are graded by slips per 10 verses, and a skipped verse counts as 2 slips. Recite aloud finds the slips for you. Words your voice-to-text may have misheard are listed but not counted.</p>
@@ -77,6 +92,8 @@
 <script src="js/sync.js"></script>
 <script src="js/account.js"></script>
 <script src="js/catalog.js"></script>
+<script src="js/trouble.js"></script>
+<script src="js/random.js"></script>
 <script src="js/profile.js"></script>
 <script src="js/friends.js"></script>
 <script src="js/app.js"></script>

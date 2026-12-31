@@ -15,7 +15,7 @@ const alike=(a,b)=>!negated(a,b)&&!(STOP.has(a)&&STOP.has(b))&&Math.min(a.length
 
 /* verses: [{v,t}] in order; said: transcript. Returns slips, each with a weight and whether it counts. */
 function checkSpeech(verses,said,split){
-  const W=[];verses.forEach(({v,t},k)=>{let start=true;for(const w of split(t)){const n=nw(w);if(n){W.push({w,n,v,k,name:/^[^A-Za-z]*[A-Z]/.test(w)&&!start&&!COMMON.has(n.replace(/s$/,""))&&!COMMON.has(n)});start=false}if(/[.!?]["”’']*$/.test(w))start=true}});
+  const W=[];verses.forEach(({v,t},k)=>{let start=true;for(const[i,w]of split(t).entries()){const n=nw(w);if(n){W.push({w,n,v,k,i,name:/^[^A-Za-z]*[A-Z]/.test(w)&&!start&&!COMMON.has(n.replace(/s$/,""))&&!COMMON.has(n)});start=false}if(/[.!?]["”’']*$/.test(w))start=true}});
   const S=split(said).map(w=>({w,n:nw(w)})).filter(x=>x.n&&!/^(u+[hm]+|e+r+m*|hm+|mm+)$/.test(x.n)).slice(0,9000);
   const N=W.length,M=S.length,h=w=>HOM[w]||w,wh=W.map(x=>h(x.n)),sh=S.map(x=>h(x.n)),memo=new Map();
   if(!N||!M)return{slips:[],first:0,heard:{},through:0,matched:0,spoken:M,stop:null,lost:false};
@@ -73,5 +73,5 @@ function checkSpeech(verses,said,split){
     /* the very end was reached, not just started */
     ended:best===N&&(hit[lastK]||0)/lastLen>=.7&&ev.some(e=>e.ok&&e.a>=N-2),cut:best<N&&W[best].k===upto,through:upto+1,
     slips:out.map(s=>{const v=verses[s.k].v;if(s.skip)return{v,skip:true,count:true,w:2};const f=s.A.length?s.A[0]:s.at,t=s.A.length?s.A[s.A.length-1]+1:s.at;let lo=f,hi=t;while(lo>0&&f-lo<4&&W[lo-1].k===s.k)lo--;while(hi<N&&hi-t<4&&W[hi].k===s.k)hi++;
-      return{v,pre:T(lo,f),text:T(f,t),post:T(t,hi),said:s.B.map(q=>S[q].w).join(" "),maybe:s.maybe,count:s.count,w:s.w}})};
+      return{v,pre:T(lo,f),text:T(f,t),post:T(t,hi),said:s.B.map(q=>S[q].w).join(" "),maybe:s.maybe,count:s.count,w:s.w,ix:s.A.length?s.A.map(q=>W[q].i):W[s.at]?.k===s.k?[W[s.at].i]:[]}})};
 }

@@ -1,8 +1,8 @@
 import test from"node:test";import assert from"node:assert/strict";import{readFileSync}from"node:fs";import vm from"node:vm";
 const read=f=>readFileSync(new URL("../public/js/"+f,import.meta.url),"utf8");
 const app=read("app.js"),bit=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
-const ctx=vm.createContext({document:{getElementById(){}},console});
-vm.runInContext(read("books.js")+read("parse.js")+read("check.js")+read("sync.js")+bit("const toks=",",key=")+";globalThis.X={parsePaste,checkSpeech,mergeDoc,sameDoc,toks}",ctx);
+const ctx=vm.createContext({document:{getElementById(){},addEventListener(){}},console});
+vm.runInContext(read("books.js")+read("parse.js")+read("check.js")+read("sync.js")+bit("const toks=",",key=")+read("trouble.js")+";globalThis.X={parsePaste,checkSpeech,mergeDoc,sameDoc,toks}",ctx);
 const{parsePaste,checkSpeech,mergeDoc,toks}=ctx.X;
 const V=["The old miller walked down to the river, carrying two sacks of grain.","And Melchizedek, who lived beside the road, greeted him with a cheerful song.","It was 430 years since the bridge had fallen, and no one remembered why.","But the promise of the builders was never broken, for they had sworn it.","So the town rejoiced together until the evening bells rang."].map((t,i)=>({v:i+1,t}));
 const said=V.map(x=>x.t.toLowerCase().replace(/[.,]/g,""));const slips=s=>checkSpeech(V,s,toks).slips.filter(x=>x.count).reduce((a,x)=>a+x.w,0);
@@ -21,3 +21,8 @@ test("reciting can start and stop at any verse",()=>{const r=checkSpeech(V,said.
 test("words are matched to their verse without punctuation, even with a slip",()=>{const r=checkSpeech(V,said.join(" ").replace("old miller","tired miller").replace("so the town","so then the town"),toks);assert.equal(r.heard[1],said[0].replace("old","tired"));assert.equal(r.heard[5],said[4].replace("so the","so then the"));assert.equal(r.heard[3],said[2])});
 test("the last verse counts as finished only when its end is reached",()=>{const w=said[4].split(" ");assert.equal(checkSpeech(V,said.join(" "),toks).ended,true);for(let n=1;n<w.length-2;n++){const r=checkSpeech(V,said.slice(0,4).join(" ")+" "+w.slice(0,n).join(" "),toks);assert.equal(r.ended,false,n+" words in")}});
 test("a last verse that was barely started is not full of slips",()=>{const r=checkSpeech(V,said.slice(0,4).join(" ")+" so the town",toks);assert.equal(r.cut,true);assert.equal(r.stop,5);assert.equal(r.slips.length,0)});
+
+test("stars and trouble spots survive merging, and nothing is counted twice",()=>{
+  const a={last:"2030-01-01",hist:[],star:[1],err:{3:{h:"x",n:{"2030-01-01":1},w:{2:{"2030-01-01":[1,0]}}}}},b={last:"2030-01-02",hist:[],star:[1,2],err:{3:{h:"x",n:{"2030-01-01":1,"2030-01-02":1},w:{2:{"2030-01-01":[0,1]}}},4:{h:"y",n:{},w:{}}}};
+  const m=mergeDoc("chapters/a",a,b);assert.deepEqual(JSON.parse(JSON.stringify(m.err[3])),{h:"x",n:{"2030-01-01":1,"2030-01-02":1},w:{2:{"2030-01-01":[1,1]}}});assert.ok(m.err[4]);assert.ok(m.star.includes(1))});
+test("a slip says which words it touched",()=>{const r=checkSpeech(V,said.join(" ").replace("cheerful","happy"),toks),s=r.slips.find(x=>x.count);assert.equal(toks(V[1].t)[s.ix[0]],"cheerful")});
