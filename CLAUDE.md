@@ -33,6 +33,6 @@ Rules
 
 - The site must stay free to run. Each push to `main` uses 15 of Netlify's 300 monthly credits, so changes collect on the `next` branch (free) and go to `main` together, once a day at most, when the owner says to push.
 
-Waiting on `next` (built Dec 31, 2026, not live yet). Before it goes to `main`, the owner has to rerun `supabase/schema.sql`. After it's live, ask the owner to check on the real iPhone that the page no longer shows behind the clock.
+Live since Dec 31, 2026 at https://scripture-memory-vof9.netlify.app (`6c505d8`). Not confirmed yet: that the owner has rerun `supabase/schema.sql` (until then the friends section stays hidden), and that the page no longer shows behind the clock on the real iPhone.
 
 Later: design the Today screen; password reset by email (needs an email service set up in Supabase).
