@@ -1,4 +1,4 @@
-"""The microphone's ways of failing, letters on boxes, stars, trouble spots, random verses and saved grades. Run the same way as test_sync.py."""
+"""The clock bar, letters on boxes, stars, trouble spots, random verses and saved grades. Run the same way as test_sync.py."""
 import os,subprocess,sys
 from playwright.sync_api import sync_playwright
 here=os.path.dirname(os.path.abspath(__file__));U='http://localhost:8135/'
@@ -13,38 +13,15 @@ letters=lambda n:''.join(w[0] for w in W[n-1].split())
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ.get('CHROME'),args=['--no-sandbox']);errs=[]
-    def page(js='',perm='granted',**k):
+    def page(js='',**k):
         x=b.new_context(viewport={'width':390,'height':800},**k);g=x.new_page();g.on('pageerror',lambda e:errs.append(str(e)))
-        g.add_init_script("window.PERM='%s';navigator.permissions.query=async()=>({state:PERM});"%perm+js)
+        if js:g.add_init_script(js)
         g.goto(U+'#add');g.wait_for_timeout(200);add(g,'Obadiah 1:1-5');return g
     def add(g,ref,n=5):
         g.evaluate('location.hash="add"');g.wait_for_timeout(60);g.fill('#paste',ref+'\n'+' '.join(f'{i+1} {x}' for i,x in enumerate(W[:n])));g.select_option('#st','review');g.click('#save');g.wait_for_timeout(150)
-    # ---- microphone. `body` is what the browser does when asked to start.
-    def rec(body,extra=''):
-        return "window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){window.SPK=this;window.starts=(window.starts||0)+1;%s}abort(){}stop(){}\nhear(t,f=true){const r=[{transcript:t}];r.isFinal=f;this.onresult({results:[r]})}};%s"%(body,extra)
-    err=lambda e:"setTimeout(()=>{this.onerror?.({error:'%s'});this.onend?.()},20)"%e
-    def tap(js,wait=300,perm='granted',**k):
-        g=page(js,perm,**k);g.click('[data-a=rec]:visible');g.click('#rmic');g.wait_for_timeout(wait);return g
-    msg=lambda g:g.inner_text('#rmsg')
-    g=tap(rec("window.allow=()=>{PERM='granted';this.onstart()}"),9000,'prompt');ok('mic: waits while the permission question is open','Choose Allow' in msg(g) and g.inner_text('#rmic')=='Cancel' and g.evaluate('Mic.state')=='asking',(msg(g),g.inner_text('#rmic')))
-    g.evaluate('allow()');g.wait_for_timeout(60);ok('mic: and starts once allowed',g.inner_text('#rmic')=='Stop microphone' and msg(g)=='',(msg(g),g.inner_text('#rmic')))
-    g.evaluate('t=>SPK.hear(t)',talk(1,2));g.wait_for_timeout(100);ok('mic: words arrive after a slow yes',g.input_value('#rt')==talk(1,2))
-    g=tap(rec(err('not-allowed')),perm='denied');ok('mic: blocked','blocked for this site' in msg(g),msg(g))
-    g=tap(rec(''),5600);ok('mic: allowed but silent failure ends',"didn't start" in msg(g) and g.inner_text('#rmic')=='Use microphone',msg(g))
-    g=tap(rec(err('network')));ok('mic: a browser with no speech service is named as the problem',"speech service didn't answer" in msg(g) and 'Try Chrome, Edge or Safari' in msg(g),msg(g))
-    g=tap(rec(err('service-not-allowed')));ok('mic: dictation off','Dictation' in msg(g) or 'turned off' in msg(g),msg(g))
-    g=tap(rec(err('audio-capture')));ok('mic: none connected','No microphone was found' in msg(g),msg(g))
-    loc="SpeechRecognition.available=async()=>'%s';SpeechRecognition.install=async()=>{window.inst=1;return true};"
-    body="this.processLocally?setTimeout(()=>this.onstart?.(),10):"+err('network')
-    g=tap(rec(body,loc%'downloadable'),500);ok('mic: falls back to the device when the service fails',g.evaluate('window.inst')==1 and g.inner_text('#rmic')=='Stop microphone' and msg(g)=='',(msg(g),g.inner_text('#rmic')))
-    g.evaluate('t=>SPK.hear(t)',talk(1));g.wait_for_timeout(80);ok('mic: words arrive from the device',g.input_value('#rt')==talk(1));g.click('#rmic');g.evaluate('starts=0');g.click('#rmic');g.wait_for_timeout(100);ok('mic: it goes straight there next time',g.evaluate('starts')==1 and g.inner_text('#rmic')=='Stop microphone')
-    g=tap(rec(body,loc%'unavailable'));ok('mic: no fallback, so it explains',"speech service didn't answer" in msg(g),msg(g))
-    g=tap(rec("setTimeout(()=>this.onstart?.(),10)"),9400);ok('mic: says so when it hears nothing',"no sound yet" in msg(g) and g.inner_text('#rmic')=='Stop microphone',msg(g))
-    g.evaluate('SPK.onspeechstart()');g.wait_for_timeout(40);ok('mic: and clears that when it does',msg(g)=='')
-    r=g.evaluate('Mic.report()');ok('mic: the report has no words in it','Browser:' in r and 'started' in r and 'miller' not in r,r)
-    g=page("Object.defineProperty(navigator,'standalone',{value:true});"+rec(''),user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148');g.click('[data-a=rec]:visible');ok('mic: iPhone home screen app points to the keyboard',not g.is_visible('#rmic') and 'microphone key on your keyboard' in msg(g),msg(g))
+    g=page("Object.defineProperty(navigator,'standalone',{value:true});",user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148');g.click('[data-a=rec]:visible');ok('no microphone button, and the help says what to use',g.locator('button:has-text("microphone")').count()==0 and 'your own voice-to-text' in g.inner_text('#rhelp'),g.inner_text('#rhelp'))
     top=g.evaluate("(()=>{scrollTo(0,300);const e=document.elementFromPoint(innerWidth/2,4),q=$('clock').getBoundingClientRect();return[e.id,q.height,q.width===innerWidth,getComputedStyle(e).backgroundColor]})()");ok('clock: a solid bar covers the top of the home screen app',top[0]=='clock' and top[1]>10 and top[2] and '0)' not in top[3].replace('0, 0)','x'),top)
-    g=page("delete window.SpeechRecognition;delete window.webkitSpeechRecognition;");g.click('[data-a=rec]:visible');ok('mic: not offered, and says why',not g.is_visible('#rmic') and "doesn't have speech recognition" in msg(g),msg(g));ok('clock: no bar in a normal browser',g.evaluate('$("clock").getBoundingClientRect().height')==0)
+    g=page();g.click('[data-a=rec]:visible');ok('clock: no bar in a normal browser',g.evaluate('$("clock").getBoundingClientRect().height')==0)
     # ---- results
     doc=lambda i='obadiah-1-1-5':g.evaluate('i=>Store.get("chapters/"+i)',i);res=lambda:g.inner_text('#tres')
     g.fill('#rt',talk(1,2,3,4,5));g.click('#rchk');g.wait_for_timeout(150);g.click('#tres [data-g]');g.wait_for_timeout(150)

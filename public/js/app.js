@@ -370,33 +370,8 @@ function follow(typed){
     rRec();const fresh=paint();
     if(live?.done)at=setTimeout(()=>{if(rec&&live?.done)check()},1400+Math.min(fresh,20)*90)},pace);
 }
-/* what went wrong, and what to do about it */
-const MIC={
-  iosapp:"iPhone home screen apps can't use this kind of microphone. Tap the box and use the microphone key on your keyboard instead. It fills in the same way.",
-  none:()=>`${Mic.name()} doesn't have speech recognition. Open this site in Chrome, Edge or Safari, or use your own voice-to-text in the box.`,
-  blocked:"The microphone is blocked for this site. Click the icon next to the web address, allow the microphone, then try again.",
-  noanswer:"The browser never got a yes or no for the microphone. Try again and choose Allow. If nothing pops up, click the icon next to the web address.",
-  dictation:()=>Mic.ios?"Turn on Dictation first: Settings, General, Keyboard, Enable Dictation. Then try again.":Mic.mac?"Turn on Dictation first: System Settings, Keyboard, Dictation. Then try again.":"Speech recognition is turned off in this browser.",
-  nomic:"No microphone was found. Check that one is connected and picked in your computer's sound settings.",
-  offline:"The microphone needs internet in this browser. You're offline right now.",
-  service:()=>`${Mic.name()} let us use the microphone, but its speech service didn't answer. Some browsers, like Arc and Brave, don't come with one. Try Chrome, Edge or Safari, or use your own voice-to-text in the box.`,
-  failed:"The microphone didn't start. Try once more. If it still won't, your own voice-to-text works in the box."};
-/* the microphone button and its message, for any screen that has them */
-function micUi(btn,msg,s,why){
-  btn.hidden=!Mic.ok;btn.disabled=s==="starting"||s==="installing";btn.classList.toggle("on",s==="on");
-  btn.textContent=s==="on"?"Stop microphone":s==="asking"?"Cancel":s==="starting"?"Starting…":s==="installing"?"Getting ready…":"Use microphone";
-  const m=MIC[why],t=s==="asking"?"Your browser is asking to use the microphone. Choose Allow.":s==="installing"?"Downloading speech recognition to this device. This only happens once.":typeof m==="function"?m():m||"";
-  msg.innerHTML=t?esc(t)+(m?` <button type="button" class="lnk" data-micrep>Copy a report</button>`:""):"";
-}
-const micQuiet=msg=>()=>{msg.textContent="It's listening, but there's no sound yet. Check that the right microphone is picked, and that it isn't muted."};
-document.addEventListener("click",async e=>{if(!e.target.closest("[data-micrep]"))return;try{await navigator.clipboard.writeText(await Mic.report());toast("Report copied. It has no recordings and none of your words.")}catch(x){toast("Copying was blocked.")}});
-const micState=(s,why)=>micUi($("rmic"),$("rmsg"),s,why);
-function micToggle(){
-  if(Mic.state!=="off"){Mic.stop();return}
-  $("rt").blur();Mic.start($("rt").value,{state:micState,quiet:micQuiet($("rmsg")),sound:()=>{if($("rmsg").textContent)$("rmsg").textContent=""},text:t=>{if(!rec)return;const b=$("rt");b.value=drafts[cur]=t;b.scrollTop=1e6;rRec();follow(true)}});
-}
-function openRec(keep){if(!keep)delete drafts[cur];chk=null;live=null;manual=false;$("tres").hidden=true;shown.clear();full=0;rec=true;const b=$("rt");b.value=drafts[cur]||"";micState("off",Mic.why);rPass();rRec();strip0();follow();b.focus({preventScroll:true});b.setSelectionRange(b.value.length,b.value.length);$("rp").scrollIntoView({block:"start"})}
-function closeRec(){if(rec)$("rt").blur();rec=false;live=null;Mic.stop();clearTimeout(lt);lt=0;clearTimeout(at);$("rp").hidden=true}
+function openRec(keep){if(!keep)delete drafts[cur];chk=null;live=null;manual=false;$("tres").hidden=true;shown.clear();full=0;rec=true;const b=$("rt");b.value=drafts[cur]||"";$("rmsg").textContent="";rPass();rRec();strip0();follow();b.focus({preventScroll:true});b.setSelectionRange(b.value.length,b.value.length);$("rp").scrollIntoView({block:"start"})}
+function closeRec(){if(rec)$("rt").blur();rec=false;live=null;clearTimeout(lt);lt=0;clearTimeout(at);$("rp").hidden=true}
 function check(){
   const c=get(cur);if(!c||!$("rt").value.trim())return;
   const L=scope(),total=vs(cur).filter(Boolean).length,r=checkSpeech(L,$("rt").value,toks);
@@ -439,7 +414,7 @@ const go=h=>{if(location.hash==="#"+h)route();else location.hash=h};
 let seenAt="friends"; /* the last screen, so a profile can go back to it */
 function route(){
   if(location.hash.startsWith("#join-")){Friends.invite(location.hash.slice(6));history.replaceState(null,"","#friends")}
-  if(location.hash.startsWith("#follow-")){Friends.finvite(location.hash.slice(8));history.replaceState(null,"","#friends")}
+  if(location.hash.startsWith("#friend-")){Friends.finvite(location.hash.slice(8));history.replaceState(null,"","#friends")}
   const h=location.hash.slice(1),p=h.startsWith("p-"),v=p?"passage":h.startsWith("u-")?"friends":[...(TODAY_TAB?["today"]:[]),"library","add","random","progress","friends","account"].includes(h)?h:HOME,id=p?h.slice(2):null;
   if(id!==cur||!p){closeRec();chk=null;held=null;typed=null;if(test){const t=test;test=null;bank(t)}$("tp").hidden=true;$("tres").hidden=true;shown=new Set();full=0}cur=id;
   if(v!=="random")Random.leave();
@@ -469,9 +444,9 @@ document.addEventListener("click",async e=>{
   /* going on to a drill or another test keeps the grade that was just earned */
   if(DRILL[a]&&chk?.all&&chk.id===cur){const g=chk.g,f=grade(c,g,"audio");f.miss=chk.miss;delete drafts[cur];chk=null;$("tres").hidden=true;await keep(c,f)}
   if(DRILL[a]&&typed?.id===cur){const g=typed.g;typed=null;await keep(get(cur),grade(get(cur),g,"type"))}
-  if(a==="mic")micToggle();else if(a==="rec"||a==="recnew")openRec();else if(a==="reckeep")openRec(true)
+  if(a==="rec"||a==="recnew")openRec();else if(a==="reckeep")openRec(true)
   else if(a==="recstop"){const id=cur,had=$("rt").value.trim();closeRec();rPass();if(had)toast("Closed. Your next recitation starts empty.",()=>{if(cur===id&&!test)openRec(true)},"Reopen")}
-  else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;manual=false;$("rmsg").textContent="";Mic.typed("");rRec();paint(true);if(Mic.state==="off")$("rt").focus()}
+  else if(a==="recclear"){$("rt").value="";delete drafts[cur];live=null;manual=false;$("rmsg").textContent="";rRec();paint(true);$("rt").focus()}
   else if(a==="reccheck")check();
   else if(a==="pkall")setPick(vfrom(c),vfrom(c)+nverses(c)-1)
   else if(a==="test")begin(false);else if(a==="weak")begin(true);else if(a==="stale"||a==="star"||a==="trouble")begin(a);
@@ -493,7 +468,7 @@ document.addEventListener("input",e=>{if((e.target.id==="sla"||e.target.id==="sl
 /* tapping the bar moves the nearest handle there */
 document.addEventListener("click",e=>{const s=e.target.closest?.("#sl");if(!s||e.target.tagName==="INPUT"||!cur)return;const c=get(cur),q=s.getBoundingClientRect(),t=Math.min(1,Math.max(0,(e.clientX-q.left-15)/(q.width-30))),v=vfrom(c)+Math.round(t*(nverses(c)-1)),{a,b}=range(c);
   if(v<a||v<=b&&v-a<b-v)setPick(v,b,"a");else setPick(a,v,"b")});
-$("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg").textContent="";if(!$("rt").value.trim())manual=false;Mic.typed($("rt").value);rRec();follow(true)});
+$("rt").addEventListener("input",()=>{if(cur)drafts[cur]=$("rt").value;$("rmsg").textContent="";if(!$("rt").value.trim())manual=false;rRec();follow(true)});
 $("back").addEventListener("click",()=>go(cameFrom));
 $("find").addEventListener("input",rLib);$("sort").addEventListener("change",rLib);
 $("paste").addEventListener("input",rPrev);$("ref").addEventListener("input",rPrev);$("form").addEventListener("submit",save);

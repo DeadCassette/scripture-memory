@@ -1,4 +1,4 @@
--- Scripture memory: accounts, syncing, friend groups and following.
+-- Scripture memory: accounts, syncing, friend groups and friends.
 -- Paste all of this into Supabase > SQL Editor and run it once. Running it again is safe.
 
 create table if not exists public.items (
@@ -83,32 +83,33 @@ alter table public.group_members enable row level security;
 alter table public.scores enable row level security;
 revoke all on public.groups, public.group_members, public.scores from anon, authenticated;
 
--- ---- Following ----
--- One-way, and only after the other person says yes. People find each other by a personal code,
--- never by searching. Like groups, nobody can touch these tables directly.
+-- ---- Friends ----
+-- One person asks, the other says yes, and then each can open the other's profile. People find each other
+-- by a personal code, never by searching. Like groups, nobody can touch these tables directly.
 create table if not exists public.people (
   user_id uuid primary key references auth.users (id) on delete cascade,
   name text not null check (char_length(name) between 1 and 30),
   code text not null unique default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10))
 );
-create table if not exists public.follows (
-  follower uuid not null references auth.users (id) on delete cascade,
-  followee uuid not null references auth.users (id) on delete cascade,
+create table if not exists public.friends (
+  asker uuid not null references auth.users (id) on delete cascade,
+  friend uuid not null references auth.users (id) on delete cascade,
   ok boolean not null default false,
   created_at timestamptz not null default clock_timestamp(),
-  primary key (follower, followee), check (follower <> followee)
+  primary key (asker, friend), check (asker <> friend)
 );
-create index if not exists follows_followee on public.follows (followee);
+create unique index if not exists friends_pair on public.friends (least(asker, friend), greatest(asker, friend));
+create index if not exists friends_friend on public.friends (friend);
 alter table public.people enable row level security;
-alter table public.follows enable row level security;
-revoke all on public.people, public.follows from anon, authenticated;
+alter table public.friends enable row level security;
+revoke all on public.people, public.friends from anon, authenticated;
 
--- Whether I may see someone's profile: we share a group, or they accepted me as a follower.
+-- Whether I may see someone's profile: we share a group, or we are friends and both agreed.
 create or replace function public.can_see(who uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select auth.uid() is not null and (
     exists (select 1 from public.group_members a join public.group_members b on b.group_id = a.group_id where a.user_id = auth.uid() and b.user_id = who)
-    or exists (select 1 from public.follows f where f.follower = auth.uid() and f.followee = who and f.ok));
+    or exists (select 1 from public.friends f where f.ok and ((f.asker = auth.uid() and f.friend = who) or (f.asker = who and f.friend = auth.uid()))));
 $$;
 
 -- What a profile holds. Only other functions here can call it, after checking who is asking.
@@ -124,13 +125,13 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     left join public.items p on p.user_id = w.id and p.key = 'settings/profile' and not p.deleted;
 $$;
 
--- Totals are kept only for people in a group or with a follow code.
+-- Totals are kept only for people in a group or with a friend code.
 create or replace function public.tidy_score(who uuid)
 returns void language sql volatile security definer set search_path = '' as $$
   delete from public.scores where user_id = who and not exists (select 1 from public.group_members where user_id = who) and not exists (select 1 from public.people where user_id = who);
 $$;
 
--- My name for following, and my code. Making one is what turns following on for me.
+-- My name for friends, and my code. Making one is what turns friends on for me.
 create or replace function public.set_person(my_name text)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 begin
@@ -138,13 +139,13 @@ begin
   insert into public.people (user_id, name) values (auth.uid(), trim(my_name)) on conflict (user_id) do update set name = excluded.name;
 end $$;
 
-create or replace function public.new_follow_code()
+create or replace function public.new_friend_code()
 returns void language sql volatile security definer set search_path = '' as $$
   update public.people set code = upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)) where user_id = auth.uid();
 $$;
 
--- Ask to follow someone. They have to say yes before anything about them is shared.
-create or replace function public.follow(their_code text, my_name text)
+-- Ask someone to be friends. Nothing is shared either way until they say yes. If they already asked me, that settles it.
+create or replace function public.add_friend(their_code text, my_name text)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := auth.uid(); who uuid;
 begin
@@ -152,37 +153,45 @@ begin
   select user_id into who from public.people where code = upper(trim(their_code));
   if who is null then raise exception 'no such code'; end if;
   if who = me then raise exception 'that is you'; end if;
-  if (select count(*) from public.follows where follower = me) >= 100 then raise exception 'too many follows'; end if;
-  if (select count(*) from public.follows where followee = who and not ok) >= 100 then raise exception 'too many follows'; end if;
   perform public.set_person(my_name);
-  insert into public.follows (follower, followee) values (me, who) on conflict do nothing;
+  update public.friends set ok = true where asker = who and friend = me;
+  if found then return; end if;
+  if (select count(*) from public.friends where asker = me or friend = me) >= 200 then raise exception 'too many friends'; end if;
+  if (select count(*) from public.friends where friend = who and not ok) >= 100 then raise exception 'too many friends'; end if;
+  insert into public.friends (asker, friend) values (me, who) on conflict do nothing;
 end $$;
 
--- Say yes or no to someone who asked, or remove a follower later.
-create or replace function public.answer_follow(who uuid, yes boolean)
-returns void language plpgsql volatile security definer set search_path = '' as $$
-begin
-  if auth.uid() is null then raise exception 'sign in first'; end if;
-  if yes then update public.follows set ok = true where follower = who and followee = auth.uid();
-  else delete from public.follows where follower = who and followee = auth.uid(); end if;
-end $$;
-
-create or replace function public.unfollow(who uuid)
+-- Say yes to someone who asked me.
+create or replace function public.accept_friend(who uuid)
 returns void language sql volatile security definer set search_path = '' as $$
-  delete from public.follows where follower = auth.uid() and followee = who;
+  update public.friends set ok = true where asker = who and friend = auth.uid();
 $$;
 
--- Everything the Following section shows. Someone who hasn't said yes yet is only a name.
-create or replace function public.my_follows(this_week date)
+-- Turn down a request, cancel mine, or stop being friends. It ends for both people.
+create or replace function public.remove_friend(who uuid)
+returns void language sql volatile security definer set search_path = '' as $$
+  delete from public.friends where (asker = who and friend = auth.uid()) or (asker = auth.uid() and friend = who);
+$$;
+
+-- Everything the friends section shows. Until both have agreed, the other person is only a name.
+create or replace function public.my_friends(this_week date)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select case when auth.uid() is null then null else jsonb_build_object(
     'name', (select name from public.people where user_id = auth.uid()), 'code', (select code from public.people where user_id = auth.uid()),
-    'following', (select coalesce(jsonb_agg(case when f.ok then public.profile_card(f.followee, this_week) || jsonb_build_object('name', p.name, 'ok', true)
-        else jsonb_build_object('id', f.followee, 'name', p.name, 'ok', false) end order by f.created_at), '[]'::jsonb)
-      from public.follows f join public.people p on p.user_id = f.followee where f.follower = auth.uid()),
-    'followers', (select coalesce(jsonb_agg(jsonb_build_object('id', f.follower, 'name', p.name, 'ok', f.ok) order by f.created_at), '[]'::jsonb)
-      from public.follows f join public.people p on p.user_id = f.follower where f.followee = auth.uid())) end;
+    'friends', coalesce(jsonb_agg(public.profile_card(p.user_id, this_week) || jsonb_build_object('name', p.name) order by lower(p.name)) filter (where f.ok), '[]'::jsonb),
+    'asks', coalesce(jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.name) order by f.created_at) filter (where not f.ok and f.friend = auth.uid()), '[]'::jsonb),
+    'sent', coalesce(jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.name) order by f.created_at) filter (where not f.ok and f.asker = auth.uid()), '[]'::jsonb)) end
+  from public.friends f join public.people p on p.user_id = case when f.asker = auth.uid() then f.friend else f.asker end
+  where auth.uid() in (f.asker, f.friend);
 $$;
+
+-- A first version of this, written the same day and never used by the live site, was one-way. Clear it if it was run.
+drop function if exists public.my_follows(date);
+drop function if exists public.follow(text, text);
+drop function if exists public.answer_follow(uuid, boolean);
+drop function if exists public.unfollow(uuid);
+drop function if exists public.new_follow_code();
+drop table if exists public.follows;
 
 create or replace function public.create_group(group_name text, my_name text)
 returns void language plpgsql volatile security definer set search_path = '' as $$
@@ -301,10 +310,10 @@ end $$;
 
 revoke execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
   public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date), public.group_photos(uuid[]), public.group_history(uuid),
-  public.set_person(text), public.new_follow_code(), public.follow(text, text), public.answer_follow(uuid, boolean), public.unfollow(uuid), public.my_follows(date) from public, anon;
+  public.set_person(text), public.new_friend_code(), public.add_friend(text, text), public.accept_friend(uuid), public.remove_friend(uuid), public.my_friends(date) from public, anon;
 grant  execute on function public.pull_items(timestamptz), public.push_items(jsonb), public.delete_account(),
   public.create_group(text, text), public.join_group(text, text), public.leave_group(uuid), public.remove_member(uuid, uuid), public.rename_group(uuid, text), public.set_score(jsonb), public.my_groups(date), public.group_photos(uuid[]), public.group_history(uuid),
-  public.set_person(text), public.new_follow_code(), public.follow(text, text), public.answer_follow(uuid, boolean), public.unfollow(uuid), public.my_follows(date) to authenticated;
+  public.set_person(text), public.new_friend_code(), public.add_friend(text, text), public.accept_friend(uuid), public.remove_friend(uuid), public.my_friends(date) to authenticated;
 
 -- These are only for the functions above.
 revoke execute on function public.can_see(uuid), public.profile_card(uuid, date), public.tidy_score(uuid) from public, anon, authenticated;

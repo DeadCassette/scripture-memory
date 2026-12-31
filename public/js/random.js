@@ -25,7 +25,7 @@ const Random=(()=>{
     x=q[at];const c=get(x.id);if(!c||!vtext(c,x.v)){next();return}
     w=tries=0;hits={};done=false;skip();$("rnpos").textContent=`${at+1} of ${q.length}${at?` · ${right} word-perfect`:""}`;$("rnref").textContent=vref(c,x.v);$("rnres").hidden=true;$("rnbef").hidden=true;$("rnbef").textContent="";$("rnmsg").textContent="";
     $("rnprev").hidden=!vtext(c,x.v-1);$("rntype").hidden=how!=="type";$("rnsay").hidden=how!=="say";$("rnrev").hidden=how!=="type";$("rnskip").hidden=false;X.star();
-    if(how==="type"){draw();$("rni").value="";$("rni").focus({preventScroll:true})}else{$("rnt").value="";micUi($("rnmic"),$("rnmsg"),"off",Mic.why);$("rnt").focus({preventScroll:true})}
+    if(how==="type"){draw();$("rni").value="";$("rni").focus({preventScroll:true})}else{$("rnt").value="";$("rnt").focus({preventScroll:true})}
     scrollTo(0,0);
   }
   X.star=()=>{if(x&&get(x.id))$("rnstar").innerHTML=starBtn(get(x.id),x.v)};
@@ -44,24 +44,23 @@ const Random=(()=>{
     $("rnnext").focus({preventScroll:true});
   }
   function check(){
-    const c=get(x.id),t=vtext(c,x.v),said=$("rnt").value;if(!said.trim())return;Mic.stop();const r=checkSpeech([{v:x.v,t}],said,toks);
+    const c=get(x.id),t=vtext(c,x.v),said=$("rnt").value;if(!said.trim())return;const r=checkSpeech([{v:x.v,t}],said,toks);
     if(!r.matched||r.matched/Math.max(1,r.spoken)<.25){$("rnmsg").textContent=`That doesn't sound like ${vref(c,x.v)}. Try again, or skip it.`;return}
     const bad=r.slips.filter(s=>s.count);for(const s of bad)if((s.ix||[]).length<6)for(const i of s.ix||[])hits[i]="miss";finish(bad.reduce((a,s)=>a+s.w,0),bad);
   }
   function next(){was=null;if(++at<q.length)show();else end()}
   function end(){
-    Mic.stop();const n=Math.min(q.length,at+(done?1:0))-q.slice(0,at).filter(o=>o.skipped).length;X.on=false;was=null;
+    const n=Math.min(q.length,at+(done?1:0))-q.slice(0,at).filter(o=>o.skipped).length;X.on=false;was=null;
     lastRun=n?`<div class="fin yes"><b>${right} of ${plural(n,"verse")} word-perfect</b>${missed.length?`<p>Worth another look:</p><div class="row">${missed.map(o=>`<button type="button" data-open="${esc(o.id)}">${esc(vref(get(o.id),o.v))}</button>`).join("")}</div>`:""}<p class="sm mute">Saved to each passage. A verse you missed fades until you get it right.</p></div>`:null;x=null;X.render();scrollTo(0,0);
   }
   X.leave=()=>{if(X.on)end();lastRun=null};
   $("rnback").addEventListener("click",()=>go("library"));$("rnf").addEventListener("submit",e=>{e.preventDefault();start()});$("rnf").addEventListener("change",count);
   $("rni").addEventListener("input",e=>{const v=e.target.value;e.target.value="";for(const ch of v.normalize("NFD").replace(/[^\p{L}\p{N}]/gu,""))type(ch)});
   $("rnplay").addEventListener("click",e=>{const id=e.target.closest("button")?.id;if(!id)return;
-    if(id==="rnnext")next();else if(id==="rnskip"){Mic.stop();x.skipped=true;next()}else if(id==="rnstop")end();else if(id==="rncheck")check();
+    if(id==="rnnext")next();else if(id==="rnskip"){x.skipped=true;next()}else if(id==="rnstop")end();else if(id==="rncheck")check();
     else if(id==="rnok"){hits={};finish(0)}
     else if(id==="rnrev"){step(true);if(!done)$("rni").focus({preventScroll:true})}
-    else if(id==="rnprev"){$("rnbef").textContent=vtext(get(x.id),x.v-1);$("rnbef").hidden=false;$("rnprev").hidden=true;(how==="type"?$("rni"):$("rnt")).focus({preventScroll:true})}
-    else if(id==="rnmic"){if(Mic.state!=="off"){Mic.stop();return}$("rnt").blur();Mic.start($("rnt").value,{state:(s,y)=>micUi($("rnmic"),$("rnmsg"),s,y),quiet:micQuiet($("rnmsg")),sound:()=>{if($("rnmsg").textContent)$("rnmsg").textContent=""},text:t=>{if(X.on&&!done)$("rnt").value=t}})}});
-  $("rnt").addEventListener("input",()=>{$("rnmsg").textContent="";Mic.typed($("rnt").value)});
+    else if(id==="rnprev"){$("rnbef").textContent=vtext(get(x.id),x.v-1);$("rnbef").hidden=false;$("rnprev").hidden=true;(how==="type"?$("rni"):$("rnt")).focus({preventScroll:true})}});
+  $("rnt").addEventListener("input",()=>{$("rnmsg").textContent="";});
   return X;
 })();

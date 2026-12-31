@@ -46,7 +46,7 @@
 <p id="rnc" class="sm mute" role="status"></p><div class="row"><button class="pri" id="rngo">Start</button></div></div></form>
 <div id="rnplay" class="ct" hidden><div class="row sp sm"><span id="rnpos" class="mute"></span><span id="rnstar"></span></div><h2 id="rnref" aria-live="polite"></h2><p id="rnbef" class="mute" hidden></p>
 <div id="rntype" class="ct"><div id="rnw"></div><input id="rni" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Type the first letter of the next word" placeholder="Type first letters"></div>
-<div id="rnsay" class="ct"><textarea id="rnt" rows="3" aria-label="Say the verse" placeholder="Tap here, turn on your voice-to-text, and say the verse" spellcheck="false"></textarea><div class="row"><button type="button" class="pri" id="rncheck">Check it</button><button type="button" id="rnmic" hidden>Use microphone</button></div></div>
+<div id="rnsay" class="ct"><textarea id="rnt" rows="3" aria-label="Say the verse" placeholder="Tap here, turn on your voice-to-text, and say the verse" spellcheck="false"></textarea><div class="row"><button type="button" class="pri" id="rncheck">Check it</button></div></div>
 <p id="rnmsg" class="warn sm" role="alert"></p><div id="rnres" hidden></div>
 <div class="row"><button type="button" id="rnrev">Reveal word</button><button type="button" id="rnprev">Show the verse before</button><button type="button" id="rnskip">Skip</button><button type="button" id="rnstop">End</button></div></div></div></main>
 
@@ -58,8 +58,8 @@
 <div class="row" id="tbtn"><button type="button" id="tlet" data-a="letters">Show letters</button><button type="button" data-a="reveal">Reveal word</button><button type="button" data-a="endtest">End test</button></div></div>
 <div id="rp" hidden><div class="row sp sm"><b id="rst" role="status"></b><span id="rn" class="mute"></span></div>
 <div class="strip" id="rstrip" aria-hidden="true"></div><p id="rlive" class="sm" role="status"></p>
-<textarea id="rt" rows="4" aria-label="Your recitation" placeholder="Tap here, turn on your voice-to-text, and start reciting" spellcheck="false"></textarea><p class="sm mute" id="rhelp">Tap Use microphone to see verses light up as you speak, or use your own voice-to-text: the microphone key on your phone's keyboard, or a tool like Wispr Flow. Punctuation and capitals don't matter.</p><p id="rmsg" class="warn sm" role="alert"></p>
-<div class="row"><button type="button" class="pri" id="rchk" data-a="reccheck">Check it</button><button type="button" id="rmic" data-a="mic" hidden>Use microphone</button><button type="button" data-a="recclear">Clear</button><button type="button" data-a="recstop">Close</button></div></div>
+<textarea id="rt" rows="4" aria-label="Your recitation" placeholder="Tap here, turn on your voice-to-text, and start reciting" spellcheck="false"></textarea><p class="sm mute" id="rhelp">Use your own voice-to-text in the box: the microphone key on your phone's keyboard, Dictation on a Mac, Windows key + H on a PC, or a tool like Wispr Flow. Verses light up as the words come in. Punctuation and capitals don't matter.</p><p id="rmsg" class="warn sm" role="alert"></p>
+<div class="row"><button type="button" class="pri" id="rchk" data-a="reccheck">Check it</button><button type="button" data-a="recclear">Clear</button><button type="button" data-a="recstop">Close</button></div></div>
 <div id="tres" hidden></div>
 <div id="day" class="sync" hidden></div>
 <div class="row" id="pctl"></div><div class="vg" id="grid"></div><p id="key" class="sm mute key" hidden><span><span class="pips"><i class="f"></i><i class="f"></i><i></i><i></i><i></i></span> days you've had it right</span><span><span class="hp"><i style="width:60%"></i></span> time left before a refresh</span></p>
@@ -87,7 +87,7 @@
 <script src="js/books.js"></script>
 <script src="js/parse.js"></script>
 <script src="js/check.js"></script>
-<script src="js/mic.js"></script>
+
 <script src="js/store.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/account.js"></script>

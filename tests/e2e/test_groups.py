@@ -30,7 +30,7 @@ try:
     B=person(390,'b@example.com',0,'#join-'+code.lower());fr(B);ok('the code is filled in',B.input_value('#frcode')==code)
     B.fill('#frname','Ben');B.click('#frf button');B.wait_for_timeout(600);t=B.inner_text('#frs');ok('joining shows both people','Ann' in t and 'Ben (you)' in t and 'None yet' in t,t)
     ok("no email or id text is shown",'@' not in t)
-    C=person(390,'c@example.com',10);fr(C);C.fill('#frcode','NOPE123');C.fill('#frname','Cy');C.click('#frf button');C.wait_for_timeout(400);ok('a wrong code is explained','No group has that code' in C.inner_text('#frs'),C.inner_text('#frs'))
+    C=person(390,'c@example.com',10);fr(C);C.click('[data-fr=join]');C.fill('#frcode','NOPE123');C.fill('#frname','Cy');C.click('#frf button');C.wait_for_timeout(400);ok('a wrong code is explained','No group has that code' in C.inner_text('#frs'),C.inner_text('#frs'))
     C.fill('#frcode',code);C.click('#frf button');C.wait_for_timeout(600);t=fr(A);ok('the board is in points order',t.index('Ann')<t.index('Cy')<t.index('Ben') and '158 points together' in t,t)
     # profiles
     pf=lambda g,w:(g.evaluate('w=>location.hash="u-"+w',w),g.wait_for_timeout(350),g.inner_text('#frs'))[2]
@@ -76,7 +76,7 @@ try:
     A.fill('#inve','friend@example.com');h=A.evaluate('inviteMail()');ok('email opens with everything filled in',h.startswith('mailto:friend@example.com?subject=Memorize') and '%0D%0A' in h and code in h and len(h)<2000+400,(len(h),h[:120]))
     A.select_option('#invg','');ok('the group part can be left out',code not in A.input_value('#invt'));A.fill('#invt','My own words');A.evaluate('rFriends()');ok('my edits to the message stay',A.input_value('#invt')=='My own words');A.screenshot(path='/tmp/inv.png')
     A.evaluate('location.hash="u-me"');A.wait_for_timeout(150);ok('the invite is not on profiles',not A.is_visible('#inv'))
-    ok('an unknown person is explained',"don't share a group with this person" in pf(A,'00000000-0000-0000-0000-000000000000'))
+    ok('an unknown person is explained',"aren't friends or in a group" in pf(A,'00000000-0000-0000-0000-000000000000'))
     # someone still on the older app, then an older database
     q=lambda uid,s:json.loads(urllib.request.urlopen(urllib.request.Request(U+'test/sql',json.dumps(dict(role='postgres',uid='',sql=s)).encode())).read())
     fr(C);q('',f"update public.scores set total=null,best=null,days=null,badges=null where user_id='{ida}'");t=pf(C,ida);ok('a friend on the older app shows the basics','113\npoints this week' in t and 'points in all' not in t and 'Badges' not in t and 'next time Ann opens' in t,t)
